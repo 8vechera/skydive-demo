@@ -1,0 +1,311 @@
+{
+ "w": 1034,
+ "h": 852,
+ "pxPerM": 314.39,
+ "origin": [
+  459.0,
+  826.0
+ ],
+ "frames": [
+  {
+   "src": "assets/hero/h00_float.webp",
+   "name": "float",
+   "sole": -0.0387,
+   "top": [
+    463.1,
+    11.9
+   ],
+   "box": [
+    15,
+    6,
+    919,
+    846
+   ]
+  },
+  {
+   "src": "assets/hero/h01_flare1.webp",
+   "name": "flare1",
+   "sole": -0.0344,
+   "top": [
+    462.8,
+    12.0
+   ],
+   "box": [
+    15,
+    7,
+    919,
+    845
+   ]
+  },
+  {
+   "src": "assets/hero/h02_flare2.webp",
+   "name": "flare2",
+   "sole": -0.0206,
+   "top": [
+    462.1,
+    12.4
+   ],
+   "box": [
+    14,
+    7,
+    919,
+    843
+   ]
+  },
+  {
+   "src": "assets/hero/h03_flare3.webp",
+   "name": "flare3",
+   "sole": 0.0043,
+   "top": [
+    461.2,
+    12.9
+   ],
+   "box": [
+    14,
+    7,
+    919,
+    838
+   ]
+  },
+  {
+   "src": "assets/hero/h04_flare4.webp",
+   "name": "flare4",
+   "sole": 0.0179,
+   "top": [
+    460.3,
+    13.4
+   ],
+   "box": [
+    13,
+    8,
+    918,
+    834
+   ]
+  },
+  {
+   "src": "assets/hero/h05_flare5.webp",
+   "name": "flare5",
+   "sole": 0.0155,
+   "top": [
+    459.6,
+    13.9
+   ],
+   "box": [
+    13,
+    8,
+    918,
+    838
+   ]
+  },
+  {
+   "src": "assets/hero/h06_flare6.webp",
+   "name": "flare6",
+   "sole": 0.0151,
+   "top": [
+    459.3,
+    14.0
+   ],
+   "box": [
+    12,
+    9,
+    918,
+    839
+   ]
+  },
+  {
+   "src": "assets/hero/h07_touch1.webp",
+   "name": "touch1",
+   "sole": 0.0,
+   "top": [
+    456.6,
+    25.3
+   ],
+   "box": [
+    11,
+    20,
+    917,
+    843
+   ]
+  },
+  {
+   "src": "assets/hero/h08_touch2.webp",
+   "name": "touch2",
+   "sole": -0.0,
+   "top": [
+    451.8,
+    45.4
+   ],
+   "box": [
+    8,
+    40,
+    916,
+    840
+   ]
+  },
+  {
+   "src": "assets/hero/h09_touch3.webp",
+   "name": "touch3",
+   "sole": -0.0,
+   "top": [
+    449.2,
+    61.2
+   ],
+   "box": [
+    6,
+    56,
+    915,
+    838
+   ]
+  },
+  {
+   "src": "assets/hero/h10_stand1.webp",
+   "name": "stand1",
+   "sole": 0.0,
+   "top": [
+    467.2,
+    71.1
+   ],
+   "box": [
+    18,
+    66,
+    920,
+    839
+   ]
+  },
+  {
+   "src": "assets/hero/h11_stand2.webp",
+   "name": "stand2",
+   "sole": -0.0,
+   "top": [
+    509.2,
+    102.7
+   ],
+   "box": [
+    43,
+    97,
+    933,
+    838
+   ]
+  },
+  {
+   "src": "assets/hero/h12_stand3.webp",
+   "name": "stand3",
+   "sole": -0.0,
+   "top": [
+    558.2,
+    177.3
+   ],
+   "box": [
+    59,
+    172,
+    963,
+    838
+   ]
+  },
+  {
+   "src": "assets/hero/h13_stand4.webp",
+   "name": "stand4",
+   "sole": 0.0,
+   "top": [
+    599.1,
+    274.0
+   ],
+   "box": [
+    72,
+    244,
+    989,
+    838
+   ]
+  },
+  {
+   "src": "assets/hero/h14_stand5.webp",
+   "name": "stand5",
+   "sole": -0.0,
+   "top": [
+    626.4,
+    370.2
+   ],
+   "box": [
+    76,
+    241,
+    1003,
+    837
+   ]
+  },
+  {
+   "src": "assets/hero/h15_stand6.webp",
+   "name": "stand6",
+   "sole": -0.0,
+   "top": [
+    629.6,
+    455.8
+   ],
+   "box": [
+    69,
+    240,
+    1014,
+    837
+   ]
+  },
+  {
+   "src": "assets/hero/h16_settle1.webp",
+   "name": "settle1",
+   "sole": -0.0,
+   "top": [
+    636.7,
+    501.4
+   ],
+   "box": [
+    64,
+    240,
+    1017,
+    837
+   ]
+  },
+  {
+   "src": "assets/hero/h17_settle2.webp",
+   "name": "settle2",
+   "sole": -0.0,
+   "top": [
+    643.8,
+    589.7
+   ],
+   "box": [
+    55,
+    240,
+    1026,
+    837
+   ]
+  },
+  {
+   "src": "assets/hero/h18_settle3.webp",
+   "name": "settle3",
+   "sole": -0.0,
+   "top": [
+    643.9,
+    643.4
+   ],
+   "box": [
+    50,
+    240,
+    1027,
+    837
+   ]
+  },
+  {
+   "src": "assets/hero/h19_settle4.webp",
+   "name": "settle4",
+   "sole": -0.0,
+   "top": [
+    643.9,
+    650.1
+   ],
+   "box": [
+    49,
+    240,
+    1028,
+    837
+   ]
+  }
+ ]
+}

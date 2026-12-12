@@ -1,0 +1,238 @@
+/* =========================================================================
+   ФИРМЕННЫЕ ЦВЕТА — временные (бело-голубые «как у лого»). Заменить, когда будет
+   настоящий логотип SkyDive Armenia (снять hex с него).
+   ========================================================================= */
+:root {
+  --navy: #0A2540;
+  --sky: #39B5FB;            /* голубой логотипа (аватар канала @skydivearmenia); посты — #5FB2F8 */
+  --brand: #0E86D4;          /* тот же оттенок темнее — под белый текст кнопок (контраст ≈ 4:1) */
+  --brand-ink: #0A6BB0;
+  --brand-soft: #E2F3FE;
+  --bg: #EAF3FB;            /* = низ поля в сцене: сцена переходит в разделы без шва */
+  --bg-2: #F4F8FD;
+  --surface: #FFFFFF;
+  --line: #DCE8F4;
+  --text: #0A2540;
+  --dim: #56708E;
+  --radius: 20px;
+  --safe-top: calc(max(env(safe-area-inset-top, 0px), var(--tg-safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px));
+  --header-h: calc(var(--safe-top) + 58px);
+  --font: "Noto Sans", "Noto Sans Armenian", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  height: 100%;
+  overflow: hidden;                 /* листаем #scroll, а не body (iOS Telegram) */
+  background: #8CC5F0;              /* = верх неба сцены (и цвет шапки Telegram в app.js) */
+  color: var(--text);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+[hidden] { display: none !important; }
+
+/* ---------- Заставка ---------- */
+#splash {
+  position: fixed; inset: 0; z-index: 100;
+  display: grid; place-items: center;
+  background: radial-gradient(120% 75% at 50% 38%, #52C2FF 0%, var(--sky) 48%, #1E9CE8 100%);
+  animation: splashOut .55s ease 2.5s forwards;
+}
+#splash.done { display: none; }
+#splash .logo { width: min(54vw, 216px); height: auto; overflow: visible; }
+#splash use { transform-box: fill-box; }
+/* купол «раскрывается» из комка у левого края, точка-человек опускается под него, надпись встаёт по строкам */
+#splash .mark { opacity: 0; transform-origin: 10% 95%; transform: rotate(-40deg) scale(.22); animation: canopy .95s cubic-bezier(.3,1.3,.45,1) .2s forwards; }
+#splash .dot  { opacity: 0; transform: translate(-34px, -96px); animation: drop .8s cubic-bezier(.25,.75,.35,1) .5s forwards; }
+#splash .w1   { opacity: 0; transform: translateY(16px); animation: rise .6s ease 1.15s forwards; }
+#splash .w2   { opacity: 0; transform: translateY(16px); animation: rise .6s ease 1.3s forwards; }
+@keyframes canopy { 35% { opacity: 1; } to { opacity: 1; transform: none; } }
+@keyframes drop { 30% { opacity: 1; } to { opacity: 1; transform: none; } }
+@keyframes rise { to { opacity: 1; transform: none; } }
+@keyframes splashOut { to { opacity: 0; visibility: hidden; } }
+
+/* ---------- Сцена ---------- */
+#stage { position: fixed; inset: 0; z-index: 0; overflow: hidden; will-change: transform; background: #8CC5F0; }
+/* 12.12: спокойное почти однотонное небо (Антон) — светлеет книзу едва заметно */
+.sky { position: absolute; inset: 0; background: linear-gradient(180deg, #8CC5F0 0%, #9DCEF3 55%, #B2D9F6 100%); }
+.glow { position: absolute; inset: 0; background: radial-gradient(circle at 84% 4%, rgba(255,255,255,.38), rgba(255,255,255,0) 42%); }
+/* дымка у горизонта — едет вместе с Араратом, на старте ниже экрана */
+.haze { position: absolute; left: 0; right: 0; top: 0; will-change: transform;
+  background: linear-gradient(180deg, rgba(230,243,252,0) 0%, rgba(230,243,252,.75) 78%, rgba(230,243,252,.9) 100%); }
+.haze::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 150vh; background: rgba(230,243,252,.9); }  /* дальняя равнина под горами */
+.layer { position: absolute; left: 0; top: 0; will-change: transform; }
+.layer.land svg { display: block; width: 100%; height: 100%; }
+.sock { transform-box: fill-box; transform-origin: left center; animation: sock 1.6s ease-in-out infinite; }
+@keyframes sock { 0%, 100% { transform: skewY(0deg) scaleX(1); } 50% { transform: skewY(5deg) scaleX(.93); } }
+.cloud-layer { position: absolute; inset: 0; pointer-events: none; }
+.cloud { position: absolute; left: 0; top: 0; width: 200px; height: 100px; transform-origin: 100px 50px; will-change: transform; overflow: visible; }
+/* герой — кадр из Blender на холсте; двигается и покачивается CSS-трансформацией */
+.hero { position: absolute; left: 0; top: 0; will-change: transform; pointer-events: none; }
+
+/* ---------- Шапка ---------- */
+#brand {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 30;
+  padding: calc(var(--safe-top) + 10px) 14px 10px;
+  color: #fff;
+  background: linear-gradient(180deg, rgba(10,37,64,.22), rgba(10,37,64,0));
+  transition: background .3s ease, color .3s ease, box-shadow .3s ease;
+}
+#brand.solid {
+  color: var(--navy);
+  background: rgba(255,255,255,.9);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  box-shadow: 0 1px 0 var(--line);
+}
+.brand-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 38px; }
+.brand-logo { display: flex; align-items: center; gap: 8px; }
+.brand-logo svg { display: block; overflow: visible; }
+.brand-logo .bl-mark { width: 31px; height: 26px; transition: color .3s ease; }
+.brand-logo .bl-word { width: 84px; height: 13px; }
+#brand.solid .bl-mark { color: var(--sky); }
+.lang { display: flex; padding: 3px; border-radius: 999px; background: rgba(10,37,64,.14); }
+#brand.solid .lang { background: var(--brand-soft); }
+.lang button {
+  border: 0; background: transparent; min-width: 38px; height: 30px; padding: 0 8px;
+  border-radius: 999px; font-size: 12px; font-weight: 700; letter-spacing: .04em; color: inherit; opacity: .8;
+}
+.lang button.on { background: #fff; color: var(--navy); opacity: 1; box-shadow: 0 1px 4px rgba(10,37,64,.18); }
+
+/* ---------- HUD ---------- */
+#hud { position: fixed; inset: 0; z-index: 3; pointer-events: none; color: #fff; }
+.caption {
+  position: absolute; left: 16px; bottom: calc(22px + var(--safe-bottom));
+  max-width: calc(100vw - 32px - 150px);
+  padding: 10px 14px; border-radius: 16px;
+  background: rgba(10,37,64,.5); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  transition: opacity .35s ease, transform .35s ease;
+}
+.caption.swap { opacity: 0; transform: translateY(8px); }
+.caption b { display: block; font-size: 16px; font-weight: 800; line-height: 1.2; }
+.caption span { display: block; margin-top: 2px; font-size: 13px; opacity: .85; line-height: 1.3; }
+
+.hint {
+  position: absolute; left: 0; right: 0; bottom: calc(96px + var(--safe-bottom));
+  text-align: center; font-size: 14px; font-weight: 700; color: var(--navy); text-shadow: 0 1px 10px rgba(255,255,255,.7);
+}
+.hint i { display: block; font-style: normal; font-size: 20px; margin-top: 2px; animation: bob 1.4s ease-in-out infinite; }
+@keyframes bob { 0%, 100% { transform: translateY(0); opacity: .6; } 50% { transform: translateY(6px); opacity: 1; } }
+
+.chip {
+  position: fixed; z-index: 4; right: 16px; bottom: calc(22px + var(--safe-bottom));
+  height: 44px; padding: 0 16px; border: 0; border-radius: 999px;
+  background: rgba(255,255,255,.94); color: var(--navy);
+  font-size: 14px; font-weight: 700; box-shadow: 0 6px 18px rgba(10,37,64,.25);
+  transition: opacity .3s ease, transform .3s ease;
+}
+.chip.hide { opacity: 0; transform: translateY(12px); pointer-events: none; }
+
+/* ---------- Скролл-слой и разделы ---------- */
+#scroll {
+  position: fixed; inset: 0; z-index: 2;
+  overflow: hidden auto; -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+#scroll::-webkit-scrollbar { display: none; }
+#descent { position: relative; height: 320vh; }
+.landing-hero {
+  position: absolute; left: 0; right: 0; top: 0;
+  padding: 0 24px; text-align: center; color: #fff;
+  opacity: 0; will-change: opacity, transform;
+}
+.landing-hero h1 { text-wrap: balance; font-size: clamp(28px, 8.4vw, 40px); font-weight: 800; line-height: 1.1; letter-spacing: -.01em; text-shadow: 0 2px 14px rgba(10,37,64,.25); }
+.landing-hero p { text-wrap: balance; margin: 10px auto 0; max-width: 340px; font-size: 15px; line-height: 1.4; opacity: .95; text-shadow: 0 1px 8px rgba(10,37,64,.3); }
+.cta-row { display: flex; justify-content: center; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 48px; padding: 0 20px; border: 0; border-radius: 14px;
+  font-size: 15px; font-weight: 700; text-decoration: none; white-space: nowrap;
+  transition: transform .15s ease, box-shadow .2s ease, background .2s ease;
+}
+.btn:active { transform: scale(.97); }
+.btn.primary { background: var(--brand); color: #fff; box-shadow: 0 8px 20px rgba(14,134,212,.35); }
+.btn.ghost { background: rgba(255,255,255,.92); color: var(--navy); box-shadow: inset 0 0 0 1.5px #CFE0F2; }
+
+#content {
+  position: relative;
+  background: linear-gradient(180deg, var(--bg) 0, var(--bg-2) 260px);
+  padding: 4px 16px calc(40px + var(--safe-bottom));
+  min-height: 100vh;
+}
+.demo-banner {
+  margin: 0 0 8px; padding: 10px 14px; border-radius: 14px;
+  background: #FFF4D6; color: #6B4E00; font-size: 13px; line-height: 1.35;
+}
+.demo-tag {
+  display: inline-block; vertical-align: middle; margin-left: 6px;
+  padding: 2px 7px; border-radius: 6px; background: #FFE6A3; color: #6B4E00;
+  font-size: 10px; font-weight: 800; letter-spacing: .06em;
+}
+.demo-tag:empty { display: none; }
+.sec { padding: 26px 0 6px; scroll-margin-top: calc(var(--header-h) + 8px); }
+.sec h2 { font-size: 24px; font-weight: 800; line-height: 1.2; margin: 0 2px 14px; letter-spacing: -.01em; }
+.card { background: var(--surface); border-radius: var(--radius); box-shadow: 0 6px 24px rgba(10,37,64,.07), inset 0 0 0 1px var(--line); }
+
+/* Форма записи */
+.form { padding: 18px; display: grid; gap: 14px; }
+.field { display: grid; gap: 7px; }
+.field label { font-size: 13px; font-weight: 700; color: var(--dim); }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+input, textarea {
+  width: 100%; min-height: 44px; padding: 10px 12px; border: 0; border-radius: 12px;
+  background: var(--bg-2); box-shadow: inset 0 0 0 1.5px var(--line); font-size: 15px; outline: none;
+}
+input:focus, textarea:focus { box-shadow: inset 0 0 0 2px var(--brand); }
+textarea { resize: vertical; }
+.stepper { display: flex; align-items: center; justify-content: space-between; min-height: 44px; border-radius: 12px; background: var(--bg-2); box-shadow: inset 0 0 0 1.5px var(--line); }
+.stepper button { width: 44px; height: 44px; border: 0; background: transparent; font-size: 22px; font-weight: 700; color: var(--brand); }
+.stepper output { font-weight: 800; font-size: 16px; }
+.preview { padding: 12px 14px; border-radius: 14px; background: var(--brand-soft); }
+.preview-label { font-size: 12px; font-weight: 800; color: var(--brand-ink); letter-spacing: .04em; text-transform: uppercase; margin-bottom: 6px; }
+.preview pre { white-space: pre-wrap; font-family: var(--font); font-size: 13.5px; line-height: 1.45; color: #24415F; }
+.send { display: grid; gap: 10px; }
+
+/* Где мы */
+.where { padding: 18px; display: grid; gap: 8px; justify-items: start; }
+.where .addr { font-size: 16px; font-weight: 800; }
+.where .note { font-size: 13.5px; color: var(--dim); line-height: 1.4; }
+.where .btn { margin-top: 6px; }
+
+/* FAQ */
+.faq { display: grid; gap: 8px; }
+.faq details { background: var(--surface); border-radius: 16px; box-shadow: inset 0 0 0 1px var(--line); }
+.faq summary { list-style: none; cursor: pointer; padding: 15px 44px 15px 16px; position: relative; font-weight: 800; font-size: 15px; line-height: 1.35; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; position: absolute; right: 16px; top: 50%; transform: translateY(-50%); font-size: 22px; font-weight: 600; color: var(--brand); transition: transform .2s ease; }
+.faq details[open] summary::after { transform: translateY(-50%) rotate(45deg); }
+.faq p { padding: 0 16px 15px; font-size: 14.5px; line-height: 1.5; color: #24415F; }
+
+/* Контакты и подвал */
+.contact-list { display: grid; gap: 8px; }
+.contact-list a { display: flex; align-items: center; justify-content: space-between; padding: 15px 16px; border-radius: 16px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--navy); text-decoration: none; font-weight: 700; }
+.contact-list a span { color: var(--dim); font-weight: 600; font-size: 13px; }
+.replay { margin: 22px auto 0; display: flex; }
+.foot { margin-top: 14px; text-align: center; font-size: 12px; color: var(--dim); line-height: 1.45; }
+.foot + .foot { margin-top: 4px; }
+
+/* ---------- Тост ---------- */
+#toast {
+  position: fixed; left: 50%; bottom: calc(24px + var(--safe-bottom)); z-index: 60;
+  transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
+  max-width: calc(100vw - 32px); padding: 11px 16px; border-radius: 14px;
+  background: var(--navy); color: #fff; font-size: 13.5px; font-weight: 600; text-align: center;
+  transition: opacity .25s ease, transform .25s ease;
+}
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------- Без анимаций по просьбе системы ---------- */
+@media (prefers-reduced-motion: reduce) {
+  #splash use { opacity: 1; transform: none; animation: none; }
+  #splash { animation: splashOut .3s ease .5s forwards; }
+  .sock, .hint i { animation: none; }
+}
