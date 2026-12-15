@@ -3,12 +3,12 @@
    Содержимое — в data.js, строки интерфейса — в i18n.js, рисунок — в scene2d.js, карта — в map.js.
    ========================================================================= */
 
-import { SITE } from "./data.js?v=6";
-import { UI, t, detectLang, setLang, lang } from "./i18n.js?v=6";
-import { clamp, band } from "./track.js?v=6";
-import { phaseAt, T } from "./timeline.js?v=6";
-import { createScene2D } from "./scene2d.js?v=6";
-import { mountMap, warmMapLibre } from "./map.js?v=6";
+import { SITE } from "./data.js?v=7";
+import { UI, t, detectLang, setLang, lang } from "./i18n.js?v=7";
+import { clamp, band } from "./track.js?v=7";
+import { phaseAt, T } from "./timeline.js?v=7";
+import { createScene2D } from "./scene2d.js?v=7";
+import { mountMap, warmMapLibre } from "./map.js?v=7";
 
 const $ = s => document.querySelector(s);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -77,6 +77,7 @@ let cur = reduced ? 1 : 0, stageVis = "", stageTf = "";
 function frame(now) {
   raf = requestAnimationFrame(frame);
   const st = scroller.scrollTop;
+  hideHeader(st);
   const target = RANGE ? clamp(st / RANGE) : 1;
   const diff = target - cur;
   cur = Math.abs(diff) < 0.0004 ? target : cur + diff * 0.22;   // мягкий догон, без задержки на старте
@@ -104,6 +105,31 @@ if ("ResizeObserver" in window) {
     const h = brand.offsetHeight;
     if (h !== brandH) { brandH = h; layout(); }
   }).observe(brand, { box: "border-box" });   // растёт padding-top (safe area), а не содержимое — нужна внешняя рамка
+}
+
+/* --- Шапка «как у риэлтора» (15.12 ночь, Антон): листаем вниз — уезжает вверх, вверх — возвращается.
+   Правило то же, что в catalog-kit (packages/core/src/react/hide-on-scroll.ts): у самого верха (64 px) видна
+   всегда; пока не проехали 10 px в одну сторону от точки разворота — дрожь пальца, не в счёт; скачок больше
+   экрана за кадр (переход по ссылке, поворот) — видимость не меняем, только переносим точку разворота.
+   Положение зажато в [0, конец страницы]: «резинка» iOS у краёв не считается прокруткой вверх. --- */
+const HIDE_TOP = 64, HIDE_TOL = 10;
+let hs = { hidden: false, anchor: 0, last: 0 };
+function nextHide(prev, y, jump) {
+  if (y <= HIDE_TOP) return { hidden: false, anchor: y, last: y };
+  if (Math.abs(y - prev.last) > jump) return { hidden: prev.hidden, anchor: y, last: y };
+  if (prev.hidden) {
+    if (y < prev.anchor - HIDE_TOL) return { hidden: false, anchor: y, last: y };
+    return { hidden: true, anchor: Math.max(prev.anchor, y), last: y };
+  }
+  if (y > prev.anchor + HIDE_TOL) return { hidden: true, anchor: y, last: y };
+  return { hidden: false, anchor: Math.min(prev.anchor, y), last: y };
+}
+function hideHeader(st) {
+  if (st === hs.last) return;
+  const y = Math.min(Math.max(st, 0), Math.max(0, scroller.scrollHeight - VH));
+  const was = hs.hidden;
+  hs = nextHide(hs, y, VH);
+  if (hs.hidden !== was) brand.classList.toggle("is-hidden", hs.hidden);
 }
 
 /* =========================================================================

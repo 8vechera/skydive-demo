@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;800&family=Noto+Sans+Armenian:wght@400;600;800&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="css/styles.css?v=6" />
+  <link rel="stylesheet" href="css/styles.css?v=7" />
 
   <!-- Карта «Где мы» грузится лениво (js/map.js); тут — только заранее узнать адреса серверов, без загрузки -->
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
@@ -47,7 +47,9 @@
   <!-- ===== СЦЕНА (фиксированный фон, рисует js/scene2d.js) ===== -->
   <div id="stage"></div>
 
-  <!-- ===== ШАПКА: лого + языки ===== -->
+  <!-- ===== ШАПКА: лого + языки. 15.12 ночь (Антон): «динамическая, как у риэлтора» — листаем вниз → уезжает вверх,
+       вверх → возвращается (app.js, hideHeader). В Telegram на весь экран строку состояния под ней закрывает
+       #safe-strip, когда шапка спрятана в разделах (текст не заезжает под часы и кнопки Telegram) ===== -->
   <header id="brand">
     <div class="brand-row">
       <div class="brand-logo" role="img" aria-label="SkyDive Armenia">
@@ -59,6 +61,7 @@
       </nav>
     </div>
   </header>
+  <div id="safe-strip" aria-hidden="true"></div>
 
   <!-- ===== HUD: подпись фазы + подсказка (альтиметр убран 12.12) ===== -->
   <div id="hud" aria-hidden="true">
@@ -73,10 +76,9 @@
     <div id="descent">
       <div class="landing-hero" id="landing-hero">
         <h1 data-i18n="heroTitle"></h1>
-        <p data-i18n="heroSub"></p>
+        <!-- 15.12 ночь (Антон): подпись «Тандем с инструктором…» и кнопка «Подробнее» убраны -->
         <div class="cta-row">
           <button class="btn primary" type="button" data-go="contacts" data-i18n="book"></button>
-          <button class="btn ghost" type="button" data-go="where"><span data-i18n="more"></span> ↓</button>
         </div>
       </div>
     </div>
@@ -112,7 +114,7 @@
               <span class="addr-text"></span>
             </p>
             <div class="route-row">
-              <a class="btn primary route-g" href="#" target="_blank" rel="noopener" data-ext>
+              <a class="btn ghost route-g" href="#" target="_blank" rel="noopener" data-ext>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 3.4L3.6 10.5c-.6.3-.6 1.2.1 1.4l6.6 1.9 1.9 6.6c.2.7 1.1.7 1.4.1z" fill="currentColor"/></svg>
                 <span data-i18n="route"></span>
               </a>
@@ -149,6 +151,6 @@
     </div>
   </main>
 
-  <script type="module" src="js/app.js?v=6"></script>
+  <script type="module" src="js/app.js?v=7"></script>
 </body>
 </html>

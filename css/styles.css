@@ -80,8 +80,22 @@ button { cursor: pointer; }
   padding: calc(var(--safe-top) + 10px) 14px 10px;
   color: #fff;
   background: linear-gradient(180deg, rgba(10,37,64,.22), rgba(10,37,64,0));
-  transition: background .3s ease, color .3s ease, box-shadow .3s ease;
+  transition: background .3s ease, color .3s ease, box-shadow .3s ease, transform .26s ease;
+  will-change: transform;
 }
+/* 15.12 ночь (Антон): шапка «как у риэлтора» — листаем вниз → уезжает вверх целиком, вверх → возвращается (app.js).
+   Фокус с клавиатуры внутри (переключатель языка) — видна. */
+#brand.is-hidden { transform: translateY(-100%); }
+#brand.is-hidden:has(:focus-visible) { transform: none; }
+/* Telegram на весь экран: спрятанная шапка в разделах оставляет над страницей полосу её цвета высотой со строку
+   состояния и кнопки Telegram — текст не заезжает под часы. Над небом (спуск) полоса не нужна — там небо. */
+#safe-strip {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 29; height: var(--safe-top);
+  background: rgba(255,255,255,.9); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  box-shadow: 0 1px 0 var(--line);
+  opacity: 0; pointer-events: none; transition: opacity .2s ease;
+}
+#brand.solid.is-hidden + #safe-strip { opacity: 1; }
 #brand.solid {
   color: var(--navy);
   background: rgba(255,255,255,.9);
@@ -146,7 +160,6 @@ button { cursor: pointer; }
   opacity: 0; will-change: opacity, transform;
 }
 .landing-hero h1 { text-wrap: balance; font-size: clamp(28px, 8.4vw, 40px); font-weight: 800; line-height: 1.1; letter-spacing: -.01em; text-shadow: 0 2px 14px rgba(10,37,64,.25); }
-.landing-hero p { text-wrap: balance; margin: 10px auto 0; max-width: 340px; font-size: 15px; line-height: 1.4; opacity: .95; text-shadow: 0 1px 8px rgba(10,37,64,.3); }
 .cta-row { display: flex; justify-content: center; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
 
 .btn {
@@ -180,6 +193,8 @@ button { cursor: pointer; }
 .card { background: var(--surface); border-radius: var(--radius); box-shadow: 0 6px 24px rgba(10,37,64,.07), inset 0 0 0 1px var(--line); }
 
 .sec .lead { margin: -6px 2px 14px; font-size: 14.5px; line-height: 1.45; color: var(--dim); text-wrap: pretty; }
+/* 15.12 ночь (Антон): под «Контактами» — просто «Записаться на прыжок», шрифт чуть крупнее */
+#contacts .lead { font-size: 17px; font-weight: 600; line-height: 1.35; }
 .btn svg { flex: none; width: 18px; height: 18px; }
 .btn:focus-visible, .contact:focus-visible, .map-open:focus-visible { outline: 3px solid var(--sky); outline-offset: 2px; }
 
@@ -287,7 +302,13 @@ button { cursor: pointer; }
   background: var(--brand-soft); color: var(--brand);
 }
 .c-ico svg { width: 23px; height: 23px; }
-.c-phone .c-ico { background: linear-gradient(140deg, var(--sky), var(--brand)); color: #fff; box-shadow: 0 6px 14px rgba(14,134,212,.3); }
+/* 15.12 ночь (Антон): «Позвонить» — вся карточка акцентно-синяя, значок — как у WhatsApp и Instagram ниже */
+.contact.c-phone {
+  background: var(--brand); color: #fff;
+  box-shadow: 0 10px 24px rgba(14,134,212,.32), inset 0 0 0 1px rgba(255,255,255,.08);
+}
+.c-phone .c-txt small { color: rgba(255,255,255,.86); }
+.c-phone .c-chev { color: rgba(255,255,255,.75); }
 .c-txt { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .c-txt b { font-size: 16px; font-weight: 800; line-height: 1.25; }
 .c-txt small { font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -322,5 +343,5 @@ button { cursor: pointer; }
   .windsock, .hint i { animation: none; }
   .map-ph-pin, .sd-pin-pulse { animation: none; }
   .sd-pin-pulse { opacity: 0; }
-  .faq-more, .faq-rest, .map-full { transition: none; }
+  .faq-more, .faq-rest, .map-full, #brand, #safe-strip { transition: none; }
 }

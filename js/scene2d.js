@@ -18,8 +18,8 @@
    lo (WebP, прежнее разрешение).
    ========================================================================= */
 
-import { clamp, lerp, ease } from "./track.js?v=6";
-import { T, remain } from "./timeline.js?v=6";
+import { clamp, lerp, ease } from "./track.js?v=7";
+import { T, remain } from "./timeline.js?v=7";
 
 const NS = "http://www.w3.org/2000/svg";
 function D(cls, parent, html) {
@@ -209,7 +209,7 @@ export function createScene2D(root) {
   /* =======================================================================
      КАДРЫ ГЕРОЯ
      ======================================================================= */
-  let meta = null, set = "hi", k = 0.33, c = 1, pivot = [0, 0];
+  let meta = null, set = "hi", k = 0.33, c = 1, pivot = [0, 0], DPR = 1;
   let bm = [], drawn = -2, want = 0, loadGen = 0;
   const offs = {};                                  // первый индекс каждой группы кадров
 
@@ -240,7 +240,8 @@ export function createScene2D(root) {
       if (gen !== loadGen) return null;
       if (!window.createImageBitmap) return img;
       const S = meta.sets[s], r = meta.frames[i][s], q = c / S.f;      // q — во сколько уменьшить под экран
-      const opt = q < 0.97 ? { resizeWidth: Math.max(1, Math.round(r[2] * q)),
+      // 15.12 ночь: уменьшаем всегда, когда нужно (раньше при q ≥ 0.97 — нет, и холст досжимал кадр сам, с размытием)
+      const opt = q < 0.999 ? { resizeWidth: Math.max(1, Math.round(r[2] * q)),
                                resizeHeight: Math.max(1, Math.round(r[3] * q)), resizeQuality: "high" } : undefined;
       return createImageBitmap(img, opt).then(b => shrink(b, opt), () => img);
     });
@@ -316,9 +317,14 @@ export function createScene2D(root) {
     want = i;
     const j = nearest(i);
     if (j < 0 || j === drawn) return;
-    const S = meta.sets[set], r = meta.frames[j][set], q = c / S.f;
+    const S = meta.sets[set], r = meta.frames[j][set], q = c / S.f, b = bm[j];
+    // 15.12 ночь (Антон: «всё ещё размытая»): кадр ложится на холст пиксель в пиксель — целые координаты и без
+    // масштаба. Раньше рисовали в дробный прямоугольник (1194 → 1194.4 px со сдвигом 0.07) — второе
+    // пересэмплирование, кадр «плыл» на полпикселя
+    const x = Math.round(r[0] * q), y = Math.round(r[1] * q), w = Math.round(r[2] * q), h = Math.round(r[3] * q);
     hctx.clearRect(0, 0, hero.width, hero.height);
-    hctx.drawImage(bm[j], r[0] * q, r[1] * q, r[2] * q, r[3] * q);
+    if (b.width === w && b.height === h) hctx.drawImage(b, x, y);
+    else hctx.drawImage(b, x, y, w, h);
     drawn = j;
   }
 
@@ -338,15 +344,16 @@ export function createScene2D(root) {
     const topY = Math.max(H * 0.06, hdr ? hdr.getBoundingClientRect().height + 4 : 0);
     k = Math.min(W * 0.92 / (bx1 - bx0), H * (H / W < 1.95 ? 0.5 : HERO_H) / (by1 - by0),   // короткий экран (SE) — заголовку в конце нужно место
                  (H * FEET0 - topY) / (meta.origin[1] - by0));        // CSS px на пиксель холста hi
-    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    const dpr = DPR = Math.min(window.devicePixelRatio || 1, 3);
     // пикселей холста canvas на пиксель hi: столько, сколько нужно экрану (430 pt × 3 → 0.95; 375 × 2 → 0.55).
     // Все 58 кадров держим раскодированными: 430×3 — ≈300 МБ, 393×3 — ≈255 МБ; на слабых Android (≤ 2 ГБ) — помельче.
     const weak = navigator.deviceMemory && navigator.deviceMemory <= 2;
     c = Math.min(meta.sets[set].f, k * dpr, weak ? 0.6 : 1);
     hero.width = Math.round(meta.w * c);
     hero.height = Math.round(meta.h * c);
-    hero.style.width = f1(meta.w * k) + "px";
-    hero.style.height = f1(meta.h * k) + "px";
+    // CSS-размер — ровно «пиксель холста = k/c CSS px»: при c = k·dpr это 1 пиксель экрана (без растяжения)
+    hero.style.width = (hero.width * k / c).toFixed(3) + "px";
+    hero.style.height = (hero.height * k / c).toFixed(3) + "px";
     const top = meta.frames[0].top;                                  // верх купола стартового кадра — ось покачивания
     pivot = [top[0] * k, top[1] * k];
     hero.style.transformOrigin = `${f1(pivot[0])}px ${f1(pivot[1])}px`;
@@ -464,7 +471,10 @@ export function createScene2D(root) {
       const hy = Ys + calm * 4 * u * Math.sin(t * 0.8 + 0.6);
       const rot = calm * (2.2 * Math.sin(t * 0.95) + 0.6 * Math.sin(t * 1.9 + 1.3));
       const dx = hx - meta.origin[0] * k, dy = hy - meta.origin[1] * k;
-      const tf = `translate3d(${f1(dx)}px,${f1(dy)}px,0) rotate(${rot.toFixed(2)}deg)`;
+      // сдвиг — по сетке пикселей экрана (дробный сдвиг = пересэмплирование всего холста = мыло); без поворота
+      // (после подсечки) кадр на экране — точная копия холста
+      const px = v => (Math.round(v * DPR) / DPR).toFixed(3);
+      const tf = `translate3d(${px(dx)}px,${px(dy)}px,0)` + (Math.abs(rot) > 0.005 ? ` rotate(${rot.toFixed(2)}deg)` : "");
       if (tf !== heroTf) { hero.style.transform = tf; heroTf = tf; }
       drawHero(frameIndex(p));
 
