@@ -1,13 +1,14 @@
 /* =========================================================================
-   ЛОГИКА ПРИЛОЖЕНИЯ: Telegram, прокрутка → прогресс прыжка, HUD, разделы, запись.
-   Содержимое — в data.js, строки интерфейса — в i18n.js, рисунок — в scene2d.js.
+   ЛОГИКА ПРИЛОЖЕНИЯ: Telegram, прокрутка → прогресс прыжка, HUD, разделы, карта.
+   Содержимое — в data.js, строки интерфейса — в i18n.js, рисунок — в scene2d.js, карта — в map.js.
    ========================================================================= */
 
-import { SITE } from "./data.js";
-import { UI, t, detectLang, setLang, lang } from "./i18n.js";
-import { clamp, band } from "./track.js";
-import { phaseAt, T } from "./timeline.js";
-import { createScene2D } from "./scene2d.js";
+import { SITE } from "./data.js?v=6";
+import { UI, t, detectLang, setLang, lang } from "./i18n.js?v=6";
+import { clamp, band } from "./track.js?v=6";
+import { phaseAt, T } from "./timeline.js?v=6";
+import { createScene2D } from "./scene2d.js?v=6";
+import { mountMap, warmMapLibre } from "./map.js?v=6";
 
 const $ = s => document.querySelector(s);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -37,7 +38,6 @@ setTimeout(() => $("#splash").classList.add("done"), reduced ? 900 : 3100);
 
 /* --- Язык --- */
 setLang(detectLang(tg));
-const LOCALE = { ru: "ru-RU", en: "en-GB", hy: "hy-AM" };
 
 /* --- Сцена: 2D по умолчанию; ?scene=3d — когда появится 3D-модель --- */
 const stage = $("#stage");
@@ -57,7 +57,8 @@ const scroller = $("#scroll");
 const descent = $("#descent");
 const heroEl = $("#landing-hero");
 const brand = $("#brand");
-const K = reduced ? 0 : 1;                       // экранов прокрутки на весь спуск (12.12 Антон: «1 экран — человечек приземляется»)
+// экранов прокрутки на весь спуск (12.12 Антон: «1 экран — человечек приземляется»; 13.12: «ещё на 30% короче»)
+const K = reduced ? 0 : 0.7;
 let VH = 0, RANGE = 0;
 
 function layout() {
@@ -72,7 +73,7 @@ function layout() {
   }
 }
 
-let cur = reduced ? 1 : 0;
+let cur = reduced ? 1 : 0, stageVis = "", stageTf = "";
 function frame(now) {
   raf = requestAnimationFrame(frame);
   const st = scroller.scrollTop;
@@ -81,11 +82,11 @@ function frame(now) {
   cur = Math.abs(diff) < 0.0004 ? target : cur + diff * 0.22;   // мягкий догон, без задержки на старте
   const over = Math.max(0, st - RANGE);                         // насколько ушли в разделы
   const q = cur;
-  if (over < VH + 50) {
-    scene.render(q, now / 1000);
-    stage.style.visibility = "";
-  } else stage.style.visibility = "hidden";                   // сцена за кадром — не рисуем
-  stage.style.transform = over ? `translate3d(0,${-over}px,0)` : "";
+  const vis = over < VH + 50 ? "" : "hidden";                   // сцена за кадром — не рисуем
+  if (!vis) scene.render(q, now / 1000);
+  if (vis !== stageVis) { stage.style.visibility = vis; stageVis = vis; }
+  const tf = over ? `translate3d(0,${-over}px,0)` : "";
+  if (tf !== stageTf) { stage.style.transform = tf; stageTf = tf; }   // стиль трогаем, только если поменялся
   updateHud(q, over, cur);
 }
 let raf = requestAnimationFrame(frame);
@@ -95,9 +96,18 @@ document.addEventListener("visibilitychange", () => {
 });
 window.addEventListener("resize", layout);
 if (inTG) tg.onEvent("viewportChanged", e => { if (!e || e.isStateStable) layout(); });
+// В полноэкранном Telegram шапка вырастает позже: SDK выставляет --tg-safe-area-inset-top /
+// --tg-content-safe-area-inset-top уже после старта → иначе заголовок лендинга заезжает под шапку.
+if ("ResizeObserver" in window) {
+  let brandH = brand.offsetHeight;
+  new ResizeObserver(() => {
+    const h = brand.offsetHeight;
+    if (h !== brandH) { brandH = h; layout(); }
+  }).observe(brand, { box: "border-box" });   // растёт padding-top (safe area), а не содержимое — нужна внешняя рамка
+}
 
 /* =========================================================================
-   HUD: подпись фазы, подсказка, «К записи» (альтиметр убран 12.12 — Антон)
+   HUD: подпись фазы, подсказка, «Записаться ↓» → контакты (альтиметр убран 12.12 — Антон)
    ========================================================================= */
 const cap = $("#caption"), capT = $("#cap-title"), capS = $("#cap-sub");
 const hint = $("#hint"), skip = $("#skip");
@@ -111,19 +121,26 @@ function setCaption(id, instant) {
   swapTimer = setTimeout(() => { capT.textContent = t(ph.t); capS.textContent = t(ph.s); cap.classList.remove("swap"); }, 220);
 }
 
+/* Стиль пишем, только если значение поменялось (иначе браузер каждый кадр пересчитывает стили впустую). */
+const last = new Map();
+function css(el, prop, v) {
+  const key = el.id + prop;
+  if (last.get(key) !== v) { el.style[prop] = v; last.set(key, v); }
+}
+
 function updateHud(p, over, s) {             // p — прогресс спуска, s — он же (раньше было «время прыжка»)
   const on = 1 - band(p, T.touch - 0.04, T.touch + 0.08, 5, 6); // подпись уходит при приземлении
-  cap.style.opacity = cap.classList.contains("swap") ? "" : on.toFixed(3);
+  css(cap, "opacity", cap.classList.contains("swap") ? "" : on.toFixed(2));
   const ph = phaseAt(p).id;
   if (ph !== shownPhase) { setCaption(ph, shownPhase === null); shownPhase = ph; }
 
-  hint.style.opacity = (1 - clamp(s / 0.03)).toFixed(3);
+  css(hint, "opacity", (1 - clamp(s / 0.03)).toFixed(2));
   skip.classList.toggle("hide", p > 0.85 || over > 0);
 
   const h = band(p, 0.88, 0.985, 5, 6);
-  heroEl.style.opacity = h.toFixed(3);
-  heroEl.style.transform = `translateY(${((1 - h) * 14).toFixed(1)}px)`;
-  heroEl.style.pointerEvents = h > 0.5 ? "" : "none";
+  css(heroEl, "opacity", h.toFixed(3));
+  css(heroEl, "transform", `translateY(${((1 - h) * 14).toFixed(1)}px)`);
+  css(heroEl, "pointerEvents", h > 0.5 ? "" : "none");
 
   brand.classList.toggle("solid", over > VH * 0.55);
 }
@@ -135,7 +152,8 @@ function scrollToId(id, smooth = true) {
   const top = el.getBoundingClientRect().top + scroller.scrollTop - brand.offsetHeight - 6;
   scroller.scrollTo({ top, behavior: smooth && !reduced ? "smooth" : "auto" });
 }
-skip.addEventListener("click", () => { haptic(); scrollToId("book"); });
+// 15.12: раздела «Запись» больше нет — записываются через контакты
+skip.addEventListener("click", () => { haptic(); scrollToId("contacts"); });
 document.addEventListener("click", e => {
   const go = e.target.closest("[data-go]");
   if (go) { haptic(); scrollToId(go.dataset.go); }
@@ -143,116 +161,234 @@ document.addEventListener("click", e => {
 $("#replay").addEventListener("click", () => { haptic(); scroller.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" }); });
 
 /* =========================================================================
-   РАЗДЕЛЫ (из data.js)
+   РАЗДЕЛЫ (из data.js): где мы → контакты → вопросы
    ========================================================================= */
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const demoTag = on => (SITE.showDemo && on ? `<span class="demo-tag">${esc(t(UI.demoTag))}</span>` : "");
 
+// значки контактов (24×24, цвет — currentColor)
+const ICON = {
+  phone: `<svg viewBox="0 0 24 24"><path fill="currentColor" d="M6.62 10.79a15.1 15.1 0 0 0 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1C10.61 21 3 13.39 3 4c0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02z"/></svg>`,
+  wa: `<svg viewBox="0 0 24 24"><path d="M12 3.2a8.8 8.8 0 0 0-7.55 13.3L3.2 20.8l4.4-1.2A8.8 8.8 0 1 0 12 3.2z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path fill="currentColor" transform="translate(6.9 6.9) scale(.425)" d="M6.62 10.79a15.1 15.1 0 0 0 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1C10.61 21 3 13.39 3 4c0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02z"/></svg>`,
+  ig: `<svg viewBox="0 0 24 24"><rect x="3.6" y="3.6" width="16.8" height="16.8" rx="5" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="12" r="3.9" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="17.1" cy="6.9" r="1.15" fill="currentColor"/></svg>`,
+  chev: `<svg class="c-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6.5L15 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  close: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg>`,
+};
+
+/* --- Где мы: адрес + маршрут (Google Maps: от «где я сейчас» до точки; Яндекс — популярен в Армении) --- */
+const ADDR = SITE.address;
+const ROUTE = {
+  google: `https://www.google.com/maps/dir/?api=1&destination=${ADDR.lat},${ADDR.lng}`,
+  yandex: `https://yandex.ru/maps/?rtext=~${ADDR.lat},${ADDR.lng}&rtt=auto`,
+};
+function renderWhere(root = document) {
+  root.querySelectorAll(".addr-text").forEach(el => { el.textContent = t(ADDR.text); });
+  root.querySelectorAll(".route-g").forEach(a => { a.href = ROUTE.google; });
+  root.querySelectorAll(".route-y").forEach(a => { a.href = ROUTE.yandex; });
+}
+
+/* --- Контакты = запись: телефон (позвонить), WhatsApp, Instagram --- */
+function renderContacts() {
+  const c = SITE.contacts;
+  const item = (cls, href, icon, title, sub, ext) => `
+    <a class="contact ${cls}" href="${href}"${ext ? ' target="_blank" rel="noopener" data-ext' : ""}>
+      <span class="c-ico" aria-hidden="true">${icon}</span>
+      <span class="c-txt"><b>${title}</b><small>${sub}</small></span>${ICON.chev}
+    </a>`;
+  let html = "";
+  if (c.phone) html += item("c-phone", "tel:" + c.phone.replace(/\s/g, ""), ICON.phone, esc(c.phone), esc(t(UI.call)));
+  if (c.whatsapp) html += item("c-wa", "https://wa.me/" + encodeURIComponent(c.whatsapp), ICON.wa, "WhatsApp", esc(t(UI.writeWa)), true);
+  if (c.instagram) html += item("c-ig", "https://instagram.com/" + encodeURIComponent(c.instagram), ICON.ig, "Instagram", "@" + esc(c.instagram), true);
+  $("#contact-list").innerHTML = html;
+}
+
+/* --- Вопросы: первые 3 видны, остальные — по «Смотреть ещё» (плавно), обратно — «Свернуть» --- */
+const FAQ_FIRST = 3;
+const faqMore = $("#faq-more"), faqBtn = $("#faq-toggle");
+let faqOpen = false;
+
+function renderFaq() {
+  const item = f => `
+    <details><summary>${esc(t(f.q))}${demoTag(f.demo)}</summary><p>${esc(t(f.a))}</p></details>`;
+  $("#faq-list").innerHTML = SITE.faq.slice(0, FAQ_FIRST).map(item).join("");
+  $("#faq-rest").innerHTML = SITE.faq.slice(FAQ_FIRST).map(item).join("");
+  faqBtn.hidden = SITE.faq.length <= FAQ_FIRST;
+  faqLabel();
+}
+function faqLabel() {
+  $("#faq-toggle-text").textContent = faqOpen ? t(UI.faqLess) : `${t(UI.faqMore)} (${SITE.faq.length - FAQ_FIRST})`;
+  faqBtn.setAttribute("aria-expanded", String(faqOpen));
+}
+faqBtn.addEventListener("click", () => {
+  haptic();
+  faqOpen = !faqOpen;
+  faqMore.inert = !faqOpen;
+  faqMore.classList.toggle("open", faqOpen);
+  if (faqOpen) {
+    const h = faqMore.firstElementChild.offsetHeight;
+    faqMore.style.height = "0px";
+    void faqMore.offsetHeight;                     // зафиксировать старт перехода
+    faqMore.style.height = reduced ? "auto" : h + "px";
+  } else {
+    faqMore.style.height = faqMore.offsetHeight + "px";
+    void faqMore.offsetHeight;
+    faqMore.style.height = "0px";
+    // верх «Вопросов» ушёл под шапку — плавно вернуть к нему (иначе страница укоротится рывком)
+    if ($("#faq").getBoundingClientRect().top < brand.offsetHeight) scrollToId("faq");
+  }
+  faqLabel();
+});
+// раскрыто — высота «auto»: открытый внутри вопрос не обрежется
+faqMore.addEventListener("transitionend", e => {
+  if (e.target === faqMore && e.propertyName === "height" && faqOpen) faqMore.style.height = "auto";
+});
+
 function renderSections() {
   $("#demo-banner").hidden = !SITE.showDemo;
-
-  $("#faq-list").innerHTML = SITE.faq.map(f => `
-    <details><summary>${esc(t(f.q))}${demoTag(f.demo)}</summary><p>${esc(t(f.a))}</p></details>`).join("");
-
-  $("#addr").textContent = t(SITE.address.text);
-  $("#addr-note").textContent = t(SITE.address.note);
-  $("#map-link").href = SITE.address.mapUrl;
-
-  const c = SITE.contacts;
-  let links = c.phones.map(ph => `<a href="tel:${ph.replace(/\s/g, "")}">${esc(ph)}<span>${esc(t(UI.call))}</span></a>`).join("");
-  if (c.whatsapp) links += `<a href="https://wa.me/${c.whatsapp}" target="_blank" rel="noopener" data-ext>WhatsApp<span>+${esc(c.whatsapp)}</span></a>`;
-  if (c.telegram) links += `<a href="https://t.me/${esc(c.telegram)}" data-tg>Telegram<span>@${esc(c.telegram)}</span></a>`;
-  if (c.channel) links += `<a href="https://t.me/${esc(c.channel)}" data-tg>${esc(t(UI.channel))}<span>@${esc(c.channel)}</span></a>`;
-  if (c.instagram) links += `<a href="https://instagram.com/${esc(c.instagram)}" target="_blank" rel="noopener" data-ext>Instagram<span>@${esc(c.instagram)}</span></a>`;
-  $("#contact-list").innerHTML = links;
-
+  renderWhere();
+  renderContacts();
+  renderFaq();
   $("#credit").innerHTML = SITE.credit
     ? `${esc(t(UI.credit))}: <a href="https://t.me/${esc(SITE.credit.replace("@", ""))}" data-tg>${esc(SITE.credit)}</a>` : "";
-
-  renderForm();
 }
 
 /* Внешние ссылки внутри Telegram открываем его методами (иначе WebView может не открыть) */
 document.addEventListener("click", e => {
-  const a = e.target.closest("a[data-ext], a[data-tg]");
-  if (!a || !inTG) return;
+  const a = e.target.closest("a[data-ext], a[data-tg], a.contact");
+  if (!a) return;
+  haptic();
+  if (!inTG || a.matches(".contact[href^='tel:']")) return;
   e.preventDefault();
   if (a.hasAttribute("data-tg")) tg.openTelegramLink(a.href); else tg.openLink(a.href);
 });
 
 /* =========================================================================
-   ЗАПИСЬ — без бэкенда: собираем сообщение и открываем WhatsApp / Telegram
-   с готовым текстом (плюс копия в буфер на случай, если текст не подставится).
+   КАРТА «Где мы» (js/map.js): маленькая — неподвижная, по нажатию — на весь экран
    ========================================================================= */
-const form = { people: 1, date: "", name: "", comment: "" };   // 12.12: выбор программы убран (Антон)
-const today = new Date();
-$("#f-date").min = today.toISOString().slice(0, 10);
-
-function renderForm() {
-  $("#f-comment").placeholder = t(UI.fCommentPh);
-  $("#send-tg").hidden = !SITE.contacts.telegram;
-  $("#send-wa").hidden = !SITE.contacts.whatsapp;
-  $("#call").href = "tel:" + SITE.contacts.phones[0].replace(/\s/g, "");
-  updatePreview();
+const mapBox = $("#map-box");
+/* Кадр: на любой ширине один и тот же кусок местности — слева край Еревана (Нор-Норк), Джрвеж, справа Вохчаберд.
+   Масштаб подобран на экране 430 px (маленькая карта 382 px — 11.6, весь экран — 11.5) и пересчитывается по ширине.
+   Точка — правее центра, но так, чтобы подпись метки (≈150 px вправо от точки) не обрезалась. */
+function mapView(el, baseW, baseZoom, maxShift, fy) {
+  const w = el.clientWidth || baseW;
+  return { zoom: baseZoom + Math.log2(w / baseW), shift: [Math.max(0, Math.min(maxShift, (w / 2 - 152) / w)), fy] };
 }
-
-function message() {
-  const m = UI.msg, sep = t(m.colon);
-  const lines = [t(m.hello), "", `${t(m.people)}${sep}${form.people}`];
-  if (form.date) {
-    const d = new Date(form.date + "T12:00:00");
-    lines.push(`${t(m.date)}${sep}${d.toLocaleDateString(LOCALE[lang()], { day: "numeric", month: "long", year: "numeric" })}`);
-  }
-  if (form.name.trim()) lines.push(`${t(m.name)}${sep}${form.name.trim()}`);
-  if (form.comment.trim()) lines.push(`${t(m.comment)}${sep}${form.comment.trim()}`);
-  lines.push("", t(m.source));
-  return lines.join("\n");
-}
-function updatePreview() { $("#f-preview").textContent = message(); }
-
-document.addEventListener("click", e => {
-  const step = e.target.closest("[data-step]");
-  if (step) { form.people = clamp(form.people + Number(step.dataset.step), 1, 10); $("#f-people").textContent = form.people; hapticSelect(); updatePreview(); }
+const mapLabels = () => ({
+  title: t(UI.mapTitle), sources: t(UI.mapSources), zoomIn: t(UI.zoomIn), zoomOut: t(UI.zoomOut), pin: "SkyDive Armenia",
 });
-$("#f-date").addEventListener("input", e => { form.date = e.target.value; updatePreview(); });
-$("#f-name").addEventListener("input", e => { form.name = e.target.value; updatePreview(); });
-$("#f-comment").addEventListener("input", e => { form.comment = e.target.value; updatePreview(); });
+let mini = null, miniStarted = false;
 
-function copyText(text) {
-  try { if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).then(() => true, () => false); } catch (e) {}
-  return Promise.resolve(false);
+function mapUnavailable(err) {
+  console.info("Карта недоступна:", (err && err.message) || err);
+  if (mini) { try { mini.remove(); } catch (e) {} mini = null; }
+  mapBox.hidden = true;                            // адрес и «Маршрут» остаются
 }
-$("#send-wa").addEventListener("click", () => {
-  haptic("medium");
-  const text = message();
-  const url = `https://wa.me/${SITE.contacts.whatsapp}?text=${encodeURIComponent(text)}`;
-  copyText(text).then(ok => ok && toast(t(UI.copied)));
-  if (inTG) tg.openLink(url); else window.open(url, "_blank", "noopener");
-});
-$("#send-tg").addEventListener("click", () => {
-  haptic("medium");
-  const text = message();
-  const url = `https://t.me/${SITE.contacts.telegram}?text=${encodeURIComponent(text)}`;
-  copyText(text).then(ok => ok && toast(t(UI.copied)));
-  if (inTG) tg.openTelegramLink(url); else window.open(url, "_blank", "noopener");
-});
 
-let toastTimer = 0;
-function toast(msg) {
-  const el = $("#toast");
-  el.textContent = msg; el.classList.add("show");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+function startMiniMap() {
+  if (miniStarted) return;
+  miniStarted = true;
+  const el = $("#map-mini");
+  mountMap(el, { ...mapView(el, 382, 11.6, 0.1, 0.12), lat: ADDR.lat, lng: ADDR.lng, lang: lang(), interactive: false, labels: mapLabels() })
+    .then(m => { mini = m; return m.ready; })
+    .then(() => mapBox.classList.add("ready"))
+    .catch(mapUnavailable);
 }
+
+/* Лениво и только ПОСЛЕ приземления: «Где мы» у экрана (±150 px) И пользователь уже ушёл в разделы
+   (scrollTop > RANGE + 0.3·VH). Иначе разбор MapLibre, стиль и WebGL ложатся на анимацию посадки
+   (замер 15.12, процессор ×4 медленнее: шесть длинных кадров, до 520 мс). Пока грузится — заглушка в карточке. */
+let whereNear = false;
+const pastLanding = () => scroller.scrollTop > RANGE + 0.3 * VH;
+function maybeStartMap() {
+  if (miniStarted || !whereNear || !pastLanding()) return;
+  scroller.removeEventListener("scroll", maybeStartMap);
+  if ("requestIdleCallback" in window) requestIdleCallback(startMiniMap, { timeout: 700 });
+  else setTimeout(startMiniMap, 80);
+}
+new IntersectionObserver(entries => {
+  whereNear = entries.some(e => e.isIntersecting);
+  maybeStartMap();
+}, { root: scroller, rootMargin: "150px 0px 150px 0px" }).observe($("#where"));
+scroller.addEventListener("scroll", maybeStartMap, { passive: true });
+// Прогрев: через 6 с после старта и только когда страницу 1.2 с не листали (спуск/посадка не идут) —
+// в простое скачать байты в кеш (без разбора), чтобы карта потом открылась быстро
+let lastScrollAt = 0;
+scroller.addEventListener("scroll", () => { lastScrollAt = performance.now(); }, { passive: true });
+function warmWhenCalm() {
+  if (performance.now() - lastScrollAt < 1200) { setTimeout(warmWhenCalm, 800); return; }
+  if ("requestIdleCallback" in window) requestIdleCallback(warmMapLibre, { timeout: 4000 });
+  else warmMapLibre();
+}
+setTimeout(warmWhenCalm, 6000);
+
+/* --- Карта на весь экран: двигается и масштабируется; закрыть — крестик, Esc, «Назад» Telegram --- */
+let full = null;
+
+function onFullKey(e) { if (e.key === "Escape") closeFullMap(); }
+function onTgBack() { closeFullMap(); }
+
+function openFullMap() {
+  if (full) return;
+  haptic();
+  if (!miniStarted) startMiniMap();
+  const el = document.createElement("div");
+  el.className = "map-full";
+  el.setAttribute("role", "dialog");
+  el.setAttribute("aria-modal", "true");
+  el.setAttribute("aria-label", t(UI.mapTitle));
+  el.innerHTML = `
+    <div class="map-full-canvas"></div>
+    <button class="map-close" type="button" aria-label="${esc(t(UI.mapClose))}">${ICON.close}</button>
+    <div class="map-sheet card"></div>`;
+  const body = $("#where-body").cloneNode(true);    // адрес + «Маршрут» — те же, что под маленькой картой
+  body.removeAttribute("id");
+  el.querySelector(".map-sheet").append(body);
+  el.querySelector(".map-close").addEventListener("click", () => { haptic(); closeFullMap(); });
+  document.body.append(el);
+  const sheetH = el.querySelector(".map-sheet").offsetHeight;
+  el.style.setProperty("--sheet-h", sheetH + "px");
+  requestAnimationFrame(() => el.classList.add("open"));
+
+  const state = { el, ctrl: null };
+  full = state;
+  document.addEventListener("keydown", onFullKey);
+  try { if (inTG) { tg.BackButton.onClick(onTgBack); tg.BackButton.show(); } } catch (e) {}
+  el.querySelector(".map-close").focus({ preventScroll: true });
+
+  const canvas = el.querySelector(".map-full-canvas");
+  mountMap(canvas, {
+    ...mapView(canvas, 430, 11.5, 0.08, 0), lat: ADDR.lat, lng: ADDR.lng, lang: lang(), interactive: true, labels: mapLabels(),
+    padding: { top: 0, left: 0, right: 0, bottom: sheetH + 12 },   // точка — по центру видимой части, над карточкой
+  })
+    .then(m => {
+      if (full !== state) { m.remove(); return null; }   // успели закрыть, пока грузилась
+      state.ctrl = m;
+      return m.ready.then(() => el.classList.add("ready"));
+    })
+    .catch(err => { console.info("Полноэкранная карта недоступна:", (err && err.message) || err); if (full === state) closeFullMap(); });
+}
+
+function closeFullMap() {
+  if (!full) return;
+  const { el, ctrl } = full;
+  full = null;
+  document.removeEventListener("keydown", onFullKey);
+  try { if (inTG) { tg.BackButton.offClick(onTgBack); tg.BackButton.hide(); } } catch (e) {}
+  el.classList.remove("open");
+  setTimeout(() => { if (ctrl) ctrl.remove(); el.remove(); }, reduced ? 0 : 260);
+  $("#map-open").focus({ preventScroll: true });
+}
+$("#map-open").addEventListener("click", openFullMap);
 
 /* =========================================================================
-   ЯЗЫК: строки с data-i18n + разделы + подпись фазы
+   ЯЗЫК: строки с data-i18n + разделы + подпись фазы + подписи на карте
    ========================================================================= */
 function applyLang() {
   document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(UI[el.dataset.i18n]); });
   document.querySelectorAll("#lang button").forEach(b => b.classList.toggle("on", b.dataset.lang === lang()));
   if (shownPhase) setCaption(shownPhase, true);
   renderSections();
+  if (mini) mini.setLang(lang());
 }
 $("#lang").addEventListener("click", e => {
   const b = e.target.closest("[data-lang]");
@@ -265,6 +401,7 @@ $("#lang").addEventListener("click", e => {
 /* --- Старт --- */
 applyLang();
 layout();
-// Глубокая ссылка: t.me/<бот>/<app>?startapp=book или #book — сразу к записи
+// Глубокая ссылка: t.me/<бот>/<app>?startapp=book или #book — сразу к записи (= контакты); можно и #where / #faq
 const start = (inTG && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || location.hash.slice(1);
-if (start === "book") requestAnimationFrame(() => scrollToId("book", false));
+const deep = start === "book" ? "contacts" : start;
+if (["contacts", "where", "faq"].includes(deep)) requestAnimationFrame(() => scrollToId(deep, false));

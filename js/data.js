@@ -9,13 +9,11 @@
 export const SITE = {
   showDemo: true,             // метки «ДЕМО» и полоса «концепт-демо»; убрать, когда всё подтвердят
 
-  /* Связь. +374 44 888 336 — номер записи из канала; +374 44 888 333 — общий номер Armenian Helicopters (сайт).
-     WhatsApp на номере записи НЕ проверен; аккаунта в Telegram для записи нет — только канал. */
+  /* Связь = запись на прыжок (15.12, отзыв клиента: раздел «Запись» с формой убран, второй номер и Telegram-канал —
+     тоже). +374 44 888 336 — номер записи из канала. WhatsApp на этом номере НЕ проверен. */
   contacts: {
-    phones: ["+374 44 888 336", "+374 44 888 333"],
+    phone: "+374 44 888 336",
     whatsapp: "37444888336",  // demo: не проверено, что на номере есть WhatsApp
-    telegram: null,           // ник менеджера в Telegram (для «Написать в Telegram» с готовым текстом)
-    channel: "skydivearmenia",   // Telegram-канал
     instagram: "skydivearmenia", // запись через Direct
     demo: true,
   },
@@ -26,12 +24,11 @@ export const SITE = {
       en: "Jrvezh, Yerevan–Garni highway 6/14",
       hy: "Ջրվեժ, Երևան–Գառնի մայրուղի 6/14",
     },
-    note: {
-      ru: "Адрес Armenian Helicopters. Место встречи в день прыжка обсуждаем при записи.",
-      en: "Armenian Helicopters address. We agree on the meeting point when you book.",
-      hy: "Armenian Helicopters-ի հասցեն։ Ցատկի օրվա հանդիպման վայրը համաձայնեցնում ենք գրանցման ժամանակ։",
-    },
-    mapUrl: "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("Jrvezh, Yerevan-Garni highway 6/14, Armenia"),
+    /* Точка на карте — здание «Armenian Helicopters» в OpenStreetMap (way 1145124239; адрес там же:
+       6/14, Երևան-Գառնի մայրուղի, Ջրվեժ). Нашёл Nominatim 15.12.2026 по запросу «Armenian Helicopters, Jrvezh»;
+       сверено: Джрвеж — сразу к востоку от Еревана (Нор-Норк), по трассе на Гарни. */
+    lat: 40.1841367,
+    lng: 44.6168316,
   },
 
   /* 12.12 (Антон): разделы «Программы» (цены 250 000 / 210 000 драм, сертификат), «Как проходит день прыжка»

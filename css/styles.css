@@ -60,14 +60,15 @@ button { cursor: pointer; }
 /* 12.12: спокойное почти однотонное небо (Антон) — светлеет книзу едва заметно */
 .sky { position: absolute; inset: 0; background: linear-gradient(180deg, #8CC5F0 0%, #9DCEF3 55%, #B2D9F6 100%); }
 .glow { position: absolute; inset: 0; background: radial-gradient(circle at 84% 4%, rgba(255,255,255,.38), rgba(255,255,255,0) 42%); }
-/* дымка у горизонта — едет вместе с Араратом, на старте ниже экрана */
-.haze { position: absolute; left: 0; right: 0; top: 0; will-change: transform;
-  background: linear-gradient(180deg, rgba(230,243,252,0) 0%, rgba(230,243,252,.75) 78%, rgba(230,243,252,.9) 100%); }
-.haze::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 150vh; background: rgba(230,243,252,.9); }  /* дальняя равнина под горами */
+/* земля: слой = рисунок (.art) + под ним продолжение земли (равнина в полях) — между слоями никогда нет «дыры» */
 .layer { position: absolute; left: 0; top: 0; will-change: transform; }
-.layer.land svg { display: block; width: 100%; height: 100%; }
-.sock { transform-box: fill-box; transform-origin: left center; animation: sock 1.6s ease-in-out infinite; }
+.layer svg { display: block; }
+.layer .art svg { width: 100%; height: 100%; }
+/* ветроуказатель и тень — отдельные элементы: их движение не перерисовывает рисунок поля */
+.windsock { position: absolute; transform-origin: left center; will-change: transform; animation: sock 1.6s ease-in-out infinite; }
+.windsock svg { width: 100%; height: 100%; overflow: visible; }
 @keyframes sock { 0%, 100% { transform: skewY(0deg) scaleX(1); } 50% { transform: skewY(5deg) scaleX(.93); } }
+.spot { position: absolute; border-radius: 50%; background: var(--navy); opacity: 0; will-change: opacity; }
 .cloud-layer { position: absolute; inset: 0; pointer-events: none; }
 .cloud { position: absolute; left: 0; top: 0; width: 200px; height: 100px; transform-origin: 100px 50px; will-change: transform; overflow: visible; }
 /* герой — кадр из Blender на холсте; двигается и покачивается CSS-трансформацией */
@@ -107,7 +108,7 @@ button { cursor: pointer; }
   position: absolute; left: 16px; bottom: calc(22px + var(--safe-bottom));
   max-width: calc(100vw - 32px - 150px);
   padding: 10px 14px; border-radius: 16px;
-  background: rgba(10,37,64,.5); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  background: rgba(10,37,64,.62);   /* без backdrop-filter: размытие под движущейся сценой — лишняя работа телефону */
   transition: opacity .35s ease, transform .35s ease;
 }
 .caption.swap { opacity: 0; transform: translateY(8px); }
@@ -178,32 +179,121 @@ button { cursor: pointer; }
 .sec h2 { font-size: 24px; font-weight: 800; line-height: 1.2; margin: 0 2px 14px; letter-spacing: -.01em; }
 .card { background: var(--surface); border-radius: var(--radius); box-shadow: 0 6px 24px rgba(10,37,64,.07), inset 0 0 0 1px var(--line); }
 
-/* Форма записи */
-.form { padding: 18px; display: grid; gap: 14px; }
-.field { display: grid; gap: 7px; }
-.field label { font-size: 13px; font-weight: 700; color: var(--dim); }
-.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-input, textarea {
-  width: 100%; min-height: 44px; padding: 10px 12px; border: 0; border-radius: 12px;
-  background: var(--bg-2); box-shadow: inset 0 0 0 1.5px var(--line); font-size: 15px; outline: none;
+.sec .lead { margin: -6px 2px 14px; font-size: 14.5px; line-height: 1.45; color: var(--dim); text-wrap: pretty; }
+.btn svg { flex: none; width: 18px; height: 18px; }
+.btn:focus-visible, .contact:focus-visible, .map-open:focus-visible { outline: 3px solid var(--sky); outline-offset: 2px; }
+
+/* ---------- Где мы: карта + адрес + маршрут (15.12) ---------- */
+.where { padding: 8px; }
+.map-box {
+  position: relative; height: 232px; border-radius: 14px; overflow: hidden;
+  background: #EFF5FA;                               /* = фон карты (map.js PALETTE.background): без вспышки */
+  isolation: isolate; transform: translateZ(0);      /* Safari: скругление обрезает и холст WebGL */
 }
-input:focus, textarea:focus { box-shadow: inset 0 0 0 2px var(--brand); }
-textarea { resize: vertical; }
-.stepper { display: flex; align-items: center; justify-content: space-between; min-height: 44px; border-radius: 12px; background: var(--bg-2); box-shadow: inset 0 0 0 1.5px var(--line); }
-.stepper button { width: 44px; height: 44px; border: 0; background: transparent; font-size: 22px; font-weight: 700; color: var(--brand); }
-.stepper output { font-weight: 800; font-size: 16px; }
-.preview { padding: 12px 14px; border-radius: 14px; background: var(--brand-soft); }
-.preview-label { font-size: 12px; font-weight: 800; color: var(--brand-ink); letter-spacing: .04em; text-transform: uppercase; margin-bottom: 6px; }
-.preview pre { white-space: pre-wrap; font-family: var(--font); font-size: 13.5px; line-height: 1.45; color: #24415F; }
-.send { display: grid; gap: 10px; }
+.map-canvas { width: 100%; height: 100%; }           /* контейнер MapLibre (он сам ставит себе position: relative) */
+/* пока карта грузится — спокойная «заглушка» с меткой, потом плавно исчезает */
+.map-ph {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  background:
+    radial-gradient(60% 70% at 50% 55%, rgba(255,255,255,.75), rgba(255,255,255,0)),
+    repeating-linear-gradient(35deg, rgba(14,134,212,.05) 0 2px, transparent 2px 26px),
+    repeating-linear-gradient(-55deg, rgba(14,134,212,.04) 0 2px, transparent 2px 34px),
+    #EAF2FA;
+  transition: opacity .5s ease, visibility 0s linear .5s;
+}
+.map-ph-pin { width: 30px; height: 39px; fill: var(--brand); opacity: .45; animation: phBob 1.6s ease-in-out infinite; }
+@keyframes phBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+.map-box.ready .map-ph { opacity: 0; visibility: hidden; }
+.map-box.ready .map-ph-pin { animation: none; }
+/* вся карта — кнопка «открыть на весь экран»; подпись источников (z-index 2 у MapLibre) остаётся над ней */
+.map-open {
+  position: absolute; inset: 0; z-index: 1; padding: 0; border: 0; border-radius: 14px;
+  background: transparent; cursor: zoom-in;
+}
+/* слева сверху: справа сверху на этом кадре — подпись села (Дзорахбюр), она выглядывала из-под кнопки */
+.map-open-chip {
+  position: absolute; top: 10px; left: 10px;
+  display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 13px 0 11px;
+  border-radius: 999px; background: rgba(255,255,255,.96); color: var(--navy);
+  font-size: 13px; font-weight: 700; white-space: nowrap;
+  box-shadow: 0 2px 10px rgba(10,37,64,.16), inset 0 0 0 1px rgba(10,37,64,.06);
+  transition: transform .15s ease;
+}
+.map-open-chip svg { width: 15px; height: 15px; color: var(--brand); }
+.map-open:active .map-open-chip { transform: scale(.95); }
+/* подпись источников на маленькой карте — всегда видна, но мелко */
+.map-box .maplibregl-ctrl-bottom-right .maplibregl-ctrl { margin: 0; }
+.map-box .maplibregl-ctrl-attrib { padding: 1px 7px; font-size: 9.5px; line-height: 15px; background: rgba(255,255,255,.94); border-radius: 8px 0 0 0; }
+.map-box .maplibregl-map, .map-full .maplibregl-map { font-family: var(--font); }
+.maplibregl-ctrl-attrib a { color: rgba(10,37,64,.72); }
 
-/* Где мы */
-.where { padding: 18px; display: grid; gap: 8px; justify-items: start; }
-.where .addr { font-size: 16px; font-weight: 800; }
-.where .note { font-size: 13.5px; color: var(--dim); line-height: 1.4; }
-.where .btn { margin-top: 6px; }
+.where-body { display: grid; gap: 12px; padding: 14px 8px 8px; }
+.addr { display: flex; align-items: flex-start; gap: 8px; font-size: 16px; font-weight: 800; line-height: 1.35; text-wrap: pretty; }
+.addr svg { flex: none; width: 20px; height: 20px; margin-top: 1px; color: var(--brand); }
+.route-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.route-row .btn { flex: 1 1 auto; min-height: 46px; padding: 0 16px; }
 
-/* FAQ */
+/* Метка на карте: синяя капля с куполом-логотипом, «волна» на земле и название справа */
+.sd-pin { width: 40px; height: 52px; pointer-events: none; }
+.sd-pin-drop { position: absolute; inset: 0; width: 40px; height: 52px; overflow: visible; filter: drop-shadow(0 4px 6px rgba(10,37,64,.3)); }
+.sd-pin-drop path { fill: var(--brand); stroke: #fff; stroke-width: 2.5; }
+.sd-pin-drop circle { fill: #fff; }
+.sd-pin-logo { position: absolute; left: 10.5px; top: 12px; width: 19px; height: 16.2px; fill: var(--brand); }
+.sd-pin-pulse {
+  position: absolute; left: 50%; bottom: -5px; width: 24px; height: 10px; margin-left: -12px;
+  border-radius: 50%; background: rgba(14,134,212,.5); animation: pinPulse 2.2s ease-out infinite;
+}
+@keyframes pinPulse { 0% { transform: scale(.35); opacity: .9; } 100% { transform: scale(2.6); opacity: 0; } }
+.sd-pin-name {
+  position: absolute; left: 40px; top: 9px; padding: 4px 10px; border-radius: 999px;
+  background: #fff; color: var(--navy); font: 800 12px/1.25 var(--font); white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(10,37,64,.18);
+}
+
+/* Карта на весь экран: поверх всего (шапка 30), снизу карточка с адресом и маршрутом */
+.map-full {
+  position: fixed; inset: 0; z-index: 50; background: #EFF5FA;
+  opacity: 0; transform: scale(.985); transition: opacity .24s ease, transform .24s ease;
+}
+.map-full.open { opacity: 1; transform: none; }
+.map-full-canvas { width: 100%; height: 100%; }
+.map-close {
+  position: absolute; z-index: 3; top: calc(var(--safe-top) + 10px); right: 14px;
+  display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%;
+  background: #fff; color: var(--navy);
+  box-shadow: 0 4px 16px rgba(10,37,64,.2), inset 0 0 0 1px var(--line);
+}
+.map-close svg { width: 22px; height: 22px; }
+.map-close:active { transform: scale(.94); }
+.map-sheet {
+  position: absolute; z-index: 3; left: 12px; right: 12px; bottom: calc(12px + var(--safe-bottom));
+  padding: 6px 8px 4px; box-shadow: 0 10px 32px rgba(10,37,64,.18), inset 0 0 0 1px var(--line);
+}
+.map-full .maplibregl-ctrl-bottom-right { bottom: calc(var(--sheet-h, 128px) + 18px + var(--safe-bottom)); right: 4px; }
+.map-full .maplibregl-ctrl-group { border-radius: 12px; box-shadow: 0 4px 14px rgba(10,37,64,.16); }
+.map-full .maplibregl-ctrl-group button { width: 42px; height: 42px; }
+
+/* ---------- Контакты = запись (15.12): телефон, WhatsApp, Instagram ---------- */
+.contact-list { display: grid; gap: 10px; }
+.contact {
+  display: flex; align-items: center; gap: 14px; min-height: 72px; padding: 13px 14px;
+  border-radius: 18px; background: var(--surface); color: var(--navy); text-decoration: none;
+  box-shadow: 0 4px 18px rgba(10,37,64,.05), inset 0 0 0 1px var(--line);
+  transition: transform .15s ease;
+}
+.contact:active { transform: scale(.98); }
+.c-ico {
+  flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 15px;
+  background: var(--brand-soft); color: var(--brand);
+}
+.c-ico svg { width: 23px; height: 23px; }
+.c-phone .c-ico { background: linear-gradient(140deg, var(--sky), var(--brand)); color: #fff; box-shadow: 0 6px 14px rgba(14,134,212,.3); }
+.c-txt { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.c-txt b { font-size: 16px; font-weight: 800; line-height: 1.25; }
+.c-txt small { font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.c-chev { flex: none; width: 20px; height: 20px; color: #A3B7CC; }
+
+/* ---------- Вопросы (в самом низу с 15.12): 3 видны, остальные — «Смотреть ещё» ---------- */
 .faq { display: grid; gap: 8px; }
 .faq details { background: var(--surface); border-radius: 16px; box-shadow: inset 0 0 0 1px var(--line); }
 .faq summary { list-style: none; cursor: pointer; padding: 15px 44px 15px 16px; position: relative; font-weight: 800; font-size: 15px; line-height: 1.35; }
@@ -211,28 +301,26 @@ textarea { resize: vertical; }
 .faq summary::after { content: "+"; position: absolute; right: 16px; top: 50%; transform: translateY(-50%); font-size: 22px; font-weight: 600; color: var(--brand); transition: transform .2s ease; }
 .faq details[open] summary::after { transform: translateY(-50%) rotate(45deg); }
 .faq p { padding: 0 16px 15px; font-size: 14.5px; line-height: 1.5; color: #24415F; }
+.faq-more { height: 0; overflow: hidden; transition: height .42s cubic-bezier(.22,.8,.24,1); }
+.faq-rest { padding-top: 8px; opacity: 0; transform: translateY(-8px); transition: opacity .3s ease, transform .42s cubic-bezier(.22,.8,.24,1); }
+.faq-more.open .faq-rest { opacity: 1; transform: none; }
+.faq-toggle { display: flex; margin: 14px auto 0; padding: 0 18px 0 22px; }
+.faq-toggle svg { color: var(--brand); transition: transform .3s ease; }
+.faq-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
 
-/* Контакты и подвал */
-.contact-list { display: grid; gap: 8px; }
-.contact-list a { display: flex; align-items: center; justify-content: space-between; padding: 15px 16px; border-radius: 16px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--navy); text-decoration: none; font-weight: 700; }
-.contact-list a span { color: var(--dim); font-weight: 600; font-size: 13px; }
+/* ---------- Подвал: «Прыгнуть ещё раз», концепт, автор ---------- */
+.end { padding-top: 12px; }
 .replay { margin: 22px auto 0; display: flex; }
 .foot { margin-top: 14px; text-align: center; font-size: 12px; color: var(--dim); line-height: 1.45; }
 .foot + .foot { margin-top: 4px; }
-
-/* ---------- Тост ---------- */
-#toast {
-  position: fixed; left: 50%; bottom: calc(24px + var(--safe-bottom)); z-index: 60;
-  transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
-  max-width: calc(100vw - 32px); padding: 11px 16px; border-radius: 14px;
-  background: var(--navy); color: #fff; font-size: 13.5px; font-weight: 600; text-align: center;
-  transition: opacity .25s ease, transform .25s ease;
-}
-#toast.show { opacity: 1; transform: translate(-50%, 0); }
+.foot a { color: var(--brand); font-weight: 700; text-decoration: none; }
 
 /* ---------- Без анимаций по просьбе системы ---------- */
 @media (prefers-reduced-motion: reduce) {
   #splash use { opacity: 1; transform: none; animation: none; }
   #splash { animation: splashOut .3s ease .5s forwards; }
-  .sock, .hint i { animation: none; }
+  .windsock, .hint i { animation: none; }
+  .map-ph-pin, .sd-pin-pulse { animation: none; }
+  .sd-pin-pulse { opacity: 0; }
+  .faq-more, .faq-rest, .map-full { transition: none; }
 }

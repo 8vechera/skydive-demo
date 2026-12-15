@@ -15,7 +15,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;800&family=Noto+Sans+Armenian:wght@400;600;800&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="css/styles.css?v=4" />
+  <link rel="stylesheet" href="css/styles.css?v=6" />
+
+  <!-- Карта «Где мы» грузится лениво (js/map.js); тут — только заранее узнать адреса серверов, без загрузки -->
+  <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
+  <link rel="dns-prefetch" href="https://tiles.openfreemap.org">
 </head>
 <body>
 
@@ -71,7 +75,7 @@
         <h1 data-i18n="heroTitle"></h1>
         <p data-i18n="heroSub"></p>
         <div class="cta-row">
-          <button class="btn primary" type="button" data-go="book" data-i18n="book"></button>
+          <button class="btn primary" type="button" data-go="contacts" data-i18n="book"></button>
           <button class="btn ghost" type="button" data-go="where"><span data-i18n="more"></span> ↓</button>
         </div>
       </div>
@@ -80,61 +84,64 @@
     <div id="content">
       <div class="demo-banner" id="demo-banner" hidden data-i18n="demoBanner"></div>
 
-      <!-- 12.12 (Антон): «Программы», «Как проходит день прыжка», «Перед прыжком» убраны; порядок: где мы → вопросы → запись → контакты -->
+      <!-- 12.12 (Антон): «Программы», «Как проходит день прыжка», «Перед прыжком» убраны.
+           15.12 (отзыв клиента): раздел «Запись» с формой убран — записываются через контакты;
+           порядок: где мы (карта) → контакты → вопросы → «Прыгнуть ещё раз» и подвал -->
       <section class="sec" id="where">
         <h2 data-i18n="where"></h2>
         <div class="card where">
-          <p class="addr" id="addr"></p>
-          <p class="note" id="addr-note"></p>
-          <a class="btn ghost" id="map-link" href="#" target="_blank" rel="noopener" data-i18n="openMap"></a>
+          <!-- Карта (MapLibre + OpenFreeMap) грузится лениво, когда раздел подошёл к экрану (app.js → map.js).
+               Сама неподвижна — палец листает страницу; нажатие открывает карту на весь экран.
+               Не загрузилась (нет WebGL / сети) — блок прячется, адрес и «Маршрут» остаются. -->
+          <div class="map-box" id="map-box">
+            <div class="map-canvas" id="map-mini" aria-hidden="true"></div>
+            <div class="map-ph" aria-hidden="true">
+              <svg class="map-ph-pin" viewBox="0 0 40 52"><path d="M20 50.5S3.5 32.6 3.5 20a16.5 16.5 0 1 1 33 0c0 12.6-16.5 30.5-16.5 30.5z"/><circle cx="20" cy="20" r="7" fill="#fff"/></svg>
+            </div>
+            <button class="map-open" id="map-open" type="button">
+              <span class="map-open-chip">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span data-i18n="mapOpen"></span>
+              </span>
+            </button>
+          </div>
+          <!-- этот блок клонируется в нижнюю карточку полноэкранной карты: внутри — только классы (id у копии снимается) -->
+          <div class="where-body" id="where-body">
+            <p class="addr">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.5s-7-6.2-7-11.7a7 7 0 0 1 14 0c0 5.5-7 11.7-7 11.7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="9.8" r="2.6" fill="currentColor"/></svg>
+              <span class="addr-text"></span>
+            </p>
+            <div class="route-row">
+              <a class="btn primary route-g" href="#" target="_blank" rel="noopener" data-ext>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 3.4L3.6 10.5c-.6.3-.6 1.2.1 1.4l6.6 1.9 1.9 6.6c.2.7 1.1.7 1.4.1z" fill="currentColor"/></svg>
+                <span data-i18n="route"></span>
+              </a>
+              <a class="btn ghost route-y" href="#" target="_blank" rel="noopener" data-ext><span data-i18n="yandexMaps"></span></a>
+            </div>
+          </div>
         </div>
+      </section>
+
+      <section class="sec" id="contacts">
+        <h2 data-i18n="contacts"></h2>
+        <p class="lead" data-i18n="contactsLead"></p>
+        <div class="contact-list" id="contact-list"></div>
       </section>
 
       <section class="sec" id="faq">
         <h2 data-i18n="faq"></h2>
         <div class="faq" id="faq-list"></div>
+        <!-- остальные вопросы: раскрываются плавно (высота 0 → своя), пока свёрнуты — inert (не в фокусе) -->
+        <div class="faq-more" id="faq-more" inert>
+          <div class="faq faq-rest" id="faq-rest"></div>
+        </div>
+        <button class="btn ghost faq-toggle" type="button" id="faq-toggle" aria-expanded="false" aria-controls="faq-more">
+          <span id="faq-toggle-text"></span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 9.5L12 15l5.5-5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
       </section>
 
-      <section class="sec" id="book">
-        <h2 data-i18n="bookTitle"></h2>
-        <form class="card form" id="book-form" autocomplete="on" onsubmit="return false">
-          <div class="row2">
-            <div class="field">
-              <label for="f-people" data-i18n="fPeople"></label>
-              <div class="stepper">
-                <button type="button" data-step="-1" aria-label="−">−</button>
-                <output id="f-people">1</output>
-                <button type="button" data-step="1" aria-label="+">+</button>
-              </div>
-            </div>
-            <div class="field">
-              <label for="f-date" data-i18n="fDate"></label>
-              <input id="f-date" type="date" />
-            </div>
-          </div>
-          <div class="field">
-            <label for="f-name" data-i18n="fName"></label>
-            <input id="f-name" type="text" autocomplete="given-name" maxlength="60" />
-          </div>
-          <div class="field">
-            <label for="f-comment" data-i18n="fComment"></label>
-            <textarea id="f-comment" rows="2" maxlength="300"></textarea>
-          </div>
-          <div class="preview">
-            <div class="preview-label" data-i18n="preview"></div>
-            <pre id="f-preview"></pre>
-          </div>
-          <div class="send">
-            <button class="btn primary" type="button" id="send-wa" data-i18n="sendWa"></button>
-            <button class="btn primary" type="button" id="send-tg" hidden data-i18n="sendTg"></button>
-            <a class="btn ghost" id="call" href="#"><span data-i18n="call"></span></a>
-          </div>
-        </form>
-      </section>
-
-      <footer class="sec" id="contacts">
-        <h2 data-i18n="contacts"></h2>
-        <div class="contact-list" id="contact-list"></div>
+      <footer class="end">
         <button class="btn ghost replay" type="button" id="replay"><span data-i18n="replay"></span> ↑</button>
         <p class="foot" data-i18n="footer"></p>
         <p class="foot" id="credit"></p>
@@ -142,8 +149,6 @@
     </div>
   </main>
 
-  <div id="toast" role="status" aria-live="polite"></div>
-
-  <script type="module" src="js/app.js?v=4"></script>
+  <script type="module" src="js/app.js?v=6"></script>
 </body>
 </html>

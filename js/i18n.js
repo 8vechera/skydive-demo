@@ -7,7 +7,7 @@ export const LANGS = ["ru", "en", "hy"];
 
 export const UI = {
   hint:        { ru: "Листайте вниз — приземляемся", en: "Scroll down to land", hy: "Թերթեք ներքև՝ իջնում ենք" },
-  skip:        { ru: "К записи", en: "Book now", hy: "Գրանցում" },
+  skip:        { ru: "Записаться", en: "Book", hy: "Գրանցվել" },
   phase: {
     canopy:   { t: { ru: "Полёт под куполом", en: "Under canopy", hy: "Թռիչք գմբեթի տակ" },
                 s: { ru: "5–7 минут с видом на Арарат", en: "5–7 minutes with a view of Ararat", hy: "5–7 րոպե՝ Արարատի տեսարանով" } },
@@ -25,35 +25,35 @@ export const UI = {
                  en: "Concept demo: facts come from the @skydivearmenia channel; “DEMO” marks what is not yet confirmed",
                  hy: "Կոնցեպտ-դեմո. փաստերը՝ @skydivearmenia ալիքից, «ԴԵՄՈ»՝ դեռ չհաստատվածը" },
   demoTag:     { ru: "ДЕМО", en: "DEMO", hy: "ԴԵՄՈ" },
-  bookTitle:   { ru: "Запись на прыжок", en: "Book your jump", hy: "Գրանցում ցատկի համար" },
-  fPeople:     { ru: "Сколько человек", en: "People", hy: "Մարդկանց քանակ" },
-  fDate:       { ru: "Желаемая дата", en: "Preferred date", hy: "Ցանկալի ամսաթիվ" },
-  fName:       { ru: "Имя", en: "Name", hy: "Անուն" },
-  fComment:    { ru: "Комментарий", en: "Comment", hy: "Մեկնաբանություն" },
-  fCommentPh:  { ru: "Например: хочу прыгнуть с другом", en: "E.g. I want to jump with a friend", hy: "Օրինակ՝ ուզում եմ ցատկել ընկերոջ հետ" },
-  preview:     { ru: "Сообщение", en: "Message", hy: "Հաղորդագրություն" },
-  sendWa:      { ru: "Отправить в WhatsApp", en: "Send via WhatsApp", hy: "Ուղարկել WhatsApp-ով" },
-  sendTg:      { ru: "Написать в Telegram", en: "Message on Telegram", hy: "Գրել Telegram-ով" },
-  call:        { ru: "Позвонить", en: "Call", hy: "Զանգահարել" },
-  copied:      { ru: "Текст скопирован — вставьте, если не подставился", en: "Text copied — paste it if it didn't appear", hy: "Տեքստը պատճենվեց՝ տեղադրեք, եթե չհայտնվի" },
+
+  /* Где мы: карта (MapLibre + OpenFreeMap) и маршрут */
   where:       { ru: "Где мы", en: "Where we are", hy: "Որտեղ ենք" },
-  openMap:     { ru: "Открыть на карте", en: "Open in Maps", hy: "Բացել քարտեզում" },
-  faq:         { ru: "Вопросы", en: "FAQ", hy: "Հարցեր" },
+  mapOpen:     { ru: "Открыть карту", en: "Open map", hy: "Բացել քարտեզը" },
+  mapTitle:    { ru: "Карта: место прыжков SkyDive Armenia", en: "Map: SkyDive Armenia jump site", hy: "Քարտեզ՝ SkyDive Armenia-ի ցատկերի վայրը" },
+  mapClose:    { ru: "Закрыть карту", en: "Close map", hy: "Փակել քարտեզը" },
+  mapSources:  { ru: "Источники карты", en: "Map sources", hy: "Քարտեզի աղբյուրները" },
+  zoomIn:      { ru: "Приблизить", en: "Zoom in", hy: "Մոտեցնել" },
+  zoomOut:     { ru: "Отдалить", en: "Zoom out", hy: "Հեռացնել" },
+  route:       { ru: "Маршрут", en: "Directions", hy: "Երթուղի" },
+  yandexMaps:  { ru: "Яндекс Карты", en: "Yandex Maps", hy: "Yandex Maps" },
+
+  /* Контакты = запись (раздел с формой убран 15.12) */
   contacts:    { ru: "Контакты", en: "Contacts", hy: "Կապ" },
-  channel:     { ru: "Telegram-канал", en: "Telegram channel", hy: "Telegram ալիք" },
+  contactsLead:{ ru: "Записаться на прыжок и задать вопрос — по телефону, в WhatsApp или Instagram.",
+                 en: "To book a jump or ask a question, call us or message us on WhatsApp or Instagram.",
+                 hy: "Ցատկի գրանցում և հարցեր՝ հեռախոսով, WhatsApp-ով կամ Instagram-ով։" },
+  call:        { ru: "Позвонить", en: "Call", hy: "Զանգահարել" },
+  writeWa:     { ru: "Написать сообщение", en: "Send a message", hy: "Գրել հաղորդագրություն" },
+  writeIg:     { ru: "Написать в Direct", en: "Message us in Direct", hy: "Գրել Direct-ում" },
+
+  faq:         { ru: "Вопросы", en: "FAQ", hy: "Հարցեր" },
+  faqMore:     { ru: "Смотреть ещё", en: "Show more", hy: "Տեսնել ավելին" },
+  faqLess:     { ru: "Свернуть", en: "Show less", hy: "Թաքցնել" },
+
   footer:      { ru: "Концепт Mini App для SkyDive Armenia · не официальное приложение",
                  en: "Mini App concept for SkyDive Armenia · not an official app",
                  hy: "Mini App-ի կոնցեպտ SkyDive Armenia-ի համար · ոչ պաշտոնական հավելված" },
   credit:      { ru: "Автор концепта", en: "Concept by", hy: "Կոնցեպտի հեղինակ" },
-  msg: {
-    hello:   { ru: "Здравствуйте! Хочу записаться на прыжок.", en: "Hello! I'd like to book a skydive.", hy: "Բարև Ձեզ։ Ցանկանում եմ գրանցվել ցատկի։" },
-    people:  { ru: "Человек", en: "People", hy: "Մարդկանց քանակ" },
-    date:    { ru: "Дата", en: "Date", hy: "Ամսաթիվ" },
-    name:    { ru: "Имя", en: "Name", hy: "Անուն" },
-    comment: { ru: "Комментарий", en: "Comment", hy: "Մեկնաբանություն" },
-    source:  { ru: "(из Telegram Mini App)", en: "(sent from the Telegram Mini App)", hy: "(Telegram Mini App-ից)" },
-    colon:   { ru: ": ", en: ": ", hy: "՝ " },
-  },
 };
 
 let current = "ru";
