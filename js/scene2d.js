@@ -18,8 +18,8 @@
    lo (WebP, прежнее разрешение).
    ========================================================================= */
 
-import { clamp, lerp, ease } from "./track.js?v=7";
-import { T, remain } from "./timeline.js?v=7";
+import { clamp, lerp, ease } from "./track.js?v=8";
+import { T, remain } from "./timeline.js?v=8";
 
 const NS = "http://www.w3.org/2000/svg";
 function D(cls, parent, html) {
@@ -209,8 +209,9 @@ export function createScene2D(root) {
   /* =======================================================================
      КАДРЫ ГЕРОЯ
      ======================================================================= */
-  let meta = null, set = "hi", k = 0.33, c = 1, pivot = [0, 0], DPR = 1;
+  let meta = null, set = "hi", k = 0.33, c = 1, pivot = [0, 0], DPR = 1, dprRaw = 0;
   let bm = [], drawn = -2, want = 0, loadGen = 0;
+  let loadedC = 0, reloadTimer = 0;                 // под какой размер раскодированы кадры (c на момент загрузки)
   const offs = {};                                  // первый индекс каждой группы кадров
 
   // версия модуля (?v=N из import) — и к кадрам: имена файлов те же, а содержимое меняется (15.12 — новый купол),
@@ -260,34 +261,46 @@ export function createScene2D(root) {
   }
 
   /* Сначала стартовый кадр (его видно сразу; заодно проверка AVIF), потом остальные по 3 сразу — ближайшие к
-     нужному сейчас кадру (на старте это просто по порядку; при открытии сразу на земле — с конца). */
-  function loadAll() {
+     нужному сейчас кадру (на старте это просто по порядку; при открытии сразу на земле — с конца).
+     keep — перераскодировать под больший размер (см. sizeHero): старые кадры остаются на экране, пока не готов
+     новый, и закрываются по одному (память не удваивается). Начинаем с кадра, который виден сейчас. */
+  function loadAll(keep) {
     const gen = ++loadGen, N = meta.frames.length;
-    bm = new Array(N).fill(null);
+    loadedC = c;
+    if (!keep || bm.length !== N) bm = new Array(N).fill(null);
     drawn = -2;
-    loadFrame(0, set, gen).then(b => {
-      if (gen !== loadGen || !b) return;
-      bm[0] = b;
-      const asked = new Array(N).fill(false); asked[0] = true;
-      let left = N - 1;
-      const pump = () => {
-        if (gen !== loadGen || !left) return;
-        let i = -1;
-        for (let d = 0; d < N && i < 0; d++) {
-          if (want + d < N && !asked[want + d]) i = want + d;
-          else if (want - d >= 0 && !asked[want - d]) i = want - d;
-        }
-        asked[i] = true; left--;
-        loadFrame(i, set, gen)
-          .then(b => { if (gen === loadGen && b) bm[i] = b; },
-                () => console.warn("кадр не загрузился:", srcOf(i, set)))
-          .then(pump);
-      };
+    const asked = new Array(N).fill(false);
+    let left = N;
+    const put = (i, b) => {
+      if (!b) return;
+      if (gen !== loadGen) { if (b.close) b.close(); return; }   // устарел, пока раскодировался
+      const old = bm[i];
+      bm[i] = b;
+      if (old && old !== b && old.close) old.close();
+      if (i === drawn) drawn = -2;                                  // на холсте старый, мелкий — перерисовать
+    };
+    const pump = () => {
+      if (gen !== loadGen || !left) return;
+      let i = -1;
+      for (let d = 0; d < N && i < 0; d++) {
+        if (want + d < N && !asked[want + d]) i = want + d;
+        else if (want - d >= 0 && !asked[want - d]) i = want - d;
+      }
+      asked[i] = true; left--;
+      loadFrame(i, set, gen)
+        .then(b => put(i, b), () => console.warn("кадр не загрузился:", srcOf(i, set)))
+        .then(pump);
+    };
+    const first = keep ? Math.min(Math.max(want, 0), N - 1) : 0;
+    asked[first] = true; left--;
+    loadFrame(first, set, gen).then(b => {
+      if (gen !== loadGen) { put(first, b); return; }
+      put(first, b);
       pump(); pump(); pump();
     }, () => {
       if (gen !== loadGen) return;
-      if (set === "hi") { set = "lo"; sizeHero(); loadAll(); }   // AVIF не читается — набор WebP
-      else console.warn("герой: кадры не загрузились");
+      if (set === "hi" && !keep) { set = "lo"; loadedC = 0; sizeHero(); loadAll(); }   // AVIF не читается — набор WebP
+      else { console.warn("герой: кадр не загрузился:", srcOf(first, set)); pump(); pump(); pump(); }
     });
   }
 
@@ -344,7 +357,8 @@ export function createScene2D(root) {
     const topY = Math.max(H * 0.06, hdr ? hdr.getBoundingClientRect().height + 4 : 0);
     k = Math.min(W * 0.92 / (bx1 - bx0), H * (H / W < 1.95 ? 0.5 : HERO_H) / (by1 - by0),   // короткий экран (SE) — заголовку в конце нужно место
                  (H * FEET0 - topY) / (meta.origin[1] - by0));        // CSS px на пиксель холста hi
-    const dpr = DPR = Math.min(window.devicePixelRatio || 1, 3);
+    dprRaw = window.devicePixelRatio || 1;
+    const dpr = DPR = Math.min(dprRaw, 3);
     // пикселей холста canvas на пиксель hi: столько, сколько нужно экрану (430 pt × 3 → 0.95; 375 × 2 → 0.55).
     // Все 58 кадров держим раскодированными: 430×3 — ≈300 МБ, 393×3 — ≈255 МБ; на слабых Android (≤ 2 ГБ) — помельче.
     const weak = navigator.deviceMemory && navigator.deviceMemory <= 2;
@@ -358,6 +372,14 @@ export function createScene2D(root) {
     pivot = [top[0] * k, top[1] * k];
     hero.style.transformOrigin = `${f1(pivot[0])}px ${f1(pivot[1])}px`;
     drawn = -2; heroTf = "";
+    // 15.12 ночь (Антон: «пиксели видно глазом»): Telegram открывает Mini App в окне поменьше и разворачивает
+    // на весь экран уже после старта, а WebView может сначала сообщить плотность 1 и лишь потом 3. Кадры к этому
+    // времени раскодированы под старый размер — их растягивало (до ×3: «пиксели»; дом и горы — вектор, им всё равно).
+    // Нужен размер больше раскодированного — раскодировать заново (через 250 мс тишины: разворот идёт анимацией).
+    if (loadedC && c > loadedC * 1.02) {
+      clearTimeout(reloadTimer);
+      reloadTimer = setTimeout(() => { if (c > loadedC * 1.02) loadAll(true); }, 250);
+    }
   }
 
   function buildLand() {
@@ -435,6 +457,8 @@ export function createScene2D(root) {
   }
 
   function render(p, t) {
+    // плотность пикселей сменилась без события resize (WebView прикрепили к экрану, перенесли на другой монитор)
+    if (meta && (window.devicePixelRatio || 1) !== dprRaw) sizeHero();
     const Yf = H * 0.80;                          // линия ног на земле
     const base = Yf - H * 0.10;                   // линия горизонта (верх поля) после приземления
 
@@ -492,5 +516,17 @@ export function createScene2D(root) {
     if (tf !== el._tf) { el.style.transform = tf; el._tf = tf; }
   }
 
-  return { name: "2d", resize, render };
+  /* Диагностика (5 нажатий на логотип, app.js): в каком разрешении телефон на самом деле рисует героя */
+  function info() {
+    const j = drawn >= 0 ? drawn : nearest(want), b = j >= 0 ? bm[j] : null;
+    const r = meta && j >= 0 ? meta.frames[j][set] : null, q = meta ? c / meta.sets[set].f : 0;
+    return {
+      set, dpr: dprRaw, view: [W, H], k: +k.toFixed(4), c: +c.toFixed(3), loadedC: +loadedC.toFixed(3),
+      canvas: [hero.width, hero.height], cssW: hero.style.width,
+      frame: j, bitmap: b ? [b.width, b.height] : null, need: r ? [Math.round(r[2] * q), Math.round(r[3] * q)] : null,
+      ready: bm.filter(Boolean).length + "/" + bm.length,
+    };
+  }
+
+  return { name: "2d", resize, render, info };
 }

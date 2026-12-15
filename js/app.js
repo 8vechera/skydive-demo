@@ -3,12 +3,12 @@
    Содержимое — в data.js, строки интерфейса — в i18n.js, рисунок — в scene2d.js, карта — в map.js.
    ========================================================================= */
 
-import { SITE } from "./data.js?v=7";
-import { UI, t, detectLang, setLang, lang } from "./i18n.js?v=7";
-import { clamp, band } from "./track.js?v=7";
-import { phaseAt, T } from "./timeline.js?v=7";
-import { createScene2D } from "./scene2d.js?v=7";
-import { mountMap, warmMapLibre } from "./map.js?v=7";
+import { SITE } from "./data.js?v=8";
+import { UI, t, detectLang, setLang, lang } from "./i18n.js?v=8";
+import { clamp, band } from "./track.js?v=8";
+import { phaseAt, T } from "./timeline.js?v=8";
+import { createScene2D } from "./scene2d.js?v=8";
+import { mountMap, warmMapLibre } from "./map.js?v=8";
 
 const $ = s => document.querySelector(s);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -416,6 +416,29 @@ function applyLang() {
   renderSections();
   if (mini) mini.setLang(lang());
 }
+/* --- Скрытая диагностика: 5 нажатий на логотип за 2 с → в каком разрешении рисуется герой (для проверки на
+   телефоне в Telegram; 15.12 ночь — искали «пиксели»). Ещё 5 нажатий — спрятать. --- */
+let diagTaps = [], diagEl = null, diagTimer = 0;
+$("#brand .brand-logo").addEventListener("click", () => {
+  const now = performance.now();
+  diagTaps = diagTaps.filter(x => now - x < 2000).concat(now);
+  if (diagTaps.length < 5) return;
+  diagTaps = [];
+  if (diagEl) { clearInterval(diagTimer); diagEl.remove(); diagEl = null; return; }
+  diagEl = document.createElement("pre");
+  diagEl.style.cssText = "position:fixed;z-index:60;left:8px;right:8px;bottom:calc(80px + var(--safe-bottom));margin:0;" +
+    "padding:10px 12px;border-radius:12px;background:rgba(10,37,64,.88);color:#fff;font:600 12px/1.45 ui-monospace,monospace;" +
+    "white-space:pre-wrap;pointer-events:none";
+  document.body.append(diagEl);
+  const upd = () => {
+    const s = scene.info ? scene.info() : {};
+    diagEl.textContent = Object.entries(s).map(([k, v]) => k + ": " + JSON.stringify(v)).join("\n") +
+      "\nTelegram: " + (inTG ? tg.platform + " " + tg.version + (tg.isFullscreen ? " fullscreen" : "") : "нет") +
+      "\n" + navigator.userAgent.slice(0, 120);
+  };
+  upd(); diagTimer = setInterval(upd, 500);
+});
+
 $("#lang").addEventListener("click", e => {
   const b = e.target.closest("[data-lang]");
   if (!b || b.dataset.lang === lang()) return;
