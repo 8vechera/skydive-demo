@@ -18,8 +18,9 @@
    lo (WebP, прежнее разрешение).
    ========================================================================= */
 
-import { clamp, lerp, ease } from "./track.js?v=8";
-import { T, remain } from "./timeline.js?v=8";
+import { clamp, lerp, ease } from "./track.js?v=9";
+import { T, remain } from "./timeline.js?v=9";
+import { createHeroGL } from "./herogl.js?v=9";
 
 const NS = "http://www.w3.org/2000/svg";
 function D(cls, parent, html) {
@@ -136,6 +137,19 @@ function plainSvg(w, h, { base, tones, top, seed, r0, g }) {
 const VALLEY = { base: "#BCD5E5", tones: ["#BCD5E5", "#B4CFE0", "#C3DAE8", "#B0CCDB", "#BAD4DF"], top: HAZE, seed: 5, r0: 5, g: 1.32 };
 const MEADOW = { base: "#B9D6D9", tones: ["#B9D6D9", "#C1DCDC", "#B2D0D5", "#C6E0DD", "#AFCDD2"], top: "#C4DEE0", seed: 9, r0: 9, g: 1.28 };
 
+/* Режим героя: "gl" (по умолчанию) или "2d" — из ?hero= или выбора в диагностике (localStorage). */
+function heroMode() {
+  let m = "";
+  try { m = new URLSearchParams(location.search).get("hero") || localStorage.getItem("sd-hero") || ""; } catch (e) { /* нет хранилища */ }
+  return m === "2d" ? "2d" : "gl";
+}
+function heroCanvas() {
+  const cv = document.createElement("canvas");
+  cv.className = "hero";
+  cv.setAttribute("aria-hidden", "true");
+  return cv;
+}
+
 /* Детерминированный «случай» — облака и лоскуты каждый раз на одних и тех же местах. */
 function rng(seed) {
   return () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
@@ -180,11 +194,17 @@ export function createScene2D(root) {
   const ararat = D("layer land", root);
   const hills = D("layer land", root);
   const field = D("layer land", root);
-  const hero = document.createElement("canvas");
-  hero.className = "hero";
-  hero.setAttribute("aria-hidden", "true");
+  /* Холст героя. 16.12 ночь (Антон: «всё равно мыло», на iPhone ×3 при верных размерах холста и кадра): по
+     умолчанию рисуем через WebGL (js/herogl.js — почему, там в шапке); не вышло — обычный 2D-холст.
+     Режим можно сменить в диагностике (5 нажатий на логотип) или ?hero=2d|gl. */
+  let mode = heroMode(), glr = null, hctx = null, fellBack = "";
+  let hero = heroCanvas();
   root.appendChild(hero);
-  const hctx = hero.getContext("2d");
+  if (mode === "gl") {
+    glr = createHeroGL(hero, why => fallback2D(why));
+    if (!glr) { mode = "2d"; fellBack = "WebGL нет"; const cv = heroCanvas(); hero.replaceWith(cv); hero = cv; }
+  }
+  if (mode === "2d") hctx = hero.getContext("2d");
 
   /* --- Облака: мало и бледные (спокойное небо). y0 — где стоят на старте (доля экрана),
          d — как быстро уплывают вверх при спуске; к приземлению все уходят за верх экрана. --- */
@@ -239,8 +259,13 @@ export function createScene2D(root) {
       : new Promise((res, rej) => { img.onload = res; img.onerror = rej; });
     return dec.then(() => {
       if (gen !== loadGen) return null;
-      if (!window.createImageBitmap) return img;
       const S = meta.sets[s], r = meta.frames[i][s], q = c / S.f;      // q — во сколько уменьшить под экран
+      if (mode === "gl") {
+        // уменьшаем сами на видеокарте (Ланцош) — ровно до размера, который нужен экрану
+        try { return glr.upload(img, Math.max(1, Math.round(r[2] * q)), Math.max(1, Math.round(r[3] * q))); }
+        catch (e) { fallback2D(e && e.message || e); return null; }
+      }
+      if (!window.createImageBitmap) return img;
       // 15.12 ночь: уменьшаем всегда, когда нужно (раньше при q ≥ 0.97 — нет, и холст досжимал кадр сам, с размытием)
       const opt = q < 0.999 ? { resizeWidth: Math.max(1, Math.round(r[2] * q)),
                                resizeHeight: Math.max(1, Math.round(r[3] * q)), resizeQuality: "high" } : undefined;
@@ -273,10 +298,10 @@ export function createScene2D(root) {
     let left = N;
     const put = (i, b) => {
       if (!b) return;
-      if (gen !== loadGen) { if (b.close) b.close(); return; }   // устарел, пока раскодировался
+      if (gen !== loadGen) { release(b); return; }                  // устарел, пока раскодировался
       const old = bm[i];
       bm[i] = b;
-      if (old && old !== b && old.close) old.close();
+      if (old && old !== b) release(old);
       if (i === drawn) drawn = -2;                                  // на холсте старый, мелкий — перерисовать
     };
     const pump = () => {
@@ -302,6 +327,33 @@ export function createScene2D(root) {
       if (set === "hi" && !keep) { set = "lo"; loadedC = 0; sizeHero(); loadAll(); }   // AVIF не читается — набор WebP
       else { console.warn("герой: кадр не загрузился:", srcOf(first, set)); pump(); pump(); pump(); }
     });
+  }
+
+  // вернулись в приложение (Telegram был свёрнут) — нарисовать кадр заново, не полагаясь на то, что он сохранился
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) drawn = -2; });
+
+  /* Освободить кадр: текстуру WebGL или ImageBitmap. */
+  function release(b) {
+    if (!b) return;
+    if (b.gl) { if (glr) glr.free(b); }
+    else if (b.close) b.close();
+  }
+
+  /* WebGL не справился (ошибка, нет памяти, потерян контекст) — новый 2D-холст и кадры заново. На холсте, у
+     которого уже есть контекст WebGL, 2D получить нельзя, поэтому холст меняем целиком. */
+  function fallback2D(why) {
+    if (mode !== "gl") return;
+    console.warn("герой: WebGL → 2D:", why);
+    fellBack = String(why).slice(0, 80);
+    const old = glr;
+    mode = "2d"; glr = null;
+    if (old) { for (const b of bm) if (b && b.gl) old.free(b); old.dispose(); }   // текстуры — сразу, не ждать сборщика
+    const cv = heroCanvas();
+    cv.style.cssText = hero.style.cssText;
+    hero.replaceWith(cv); hero = cv;
+    hctx = hero.getContext("2d");
+    bm = []; loadedC = 0; drawn = -2; heroTf = "";
+    if (meta) { sizeHero(); loadAll(); }
   }
 
   /* Кадр по прогрессу: до подсечки — «float», дальше группы по ключевым моментам T. */
@@ -335,6 +387,13 @@ export function createScene2D(root) {
     // масштаба. Раньше рисовали в дробный прямоугольник (1194 → 1194.4 px со сдвигом 0.07) — второе
     // пересэмплирование, кадр «плыл» на полпикселя
     const x = Math.round(r[0] * q), y = Math.round(r[1] * q), w = Math.round(r[2] * q), h = Math.round(r[3] * q);
+    if (mode === "gl") {
+      if (!b.gl) return;
+      if (glr.lost()) { fallback2D("контекст WebGL потерян"); return; }
+      glr.draw(b, x, y, w, h);
+      drawn = j;
+      return;
+    }
     hctx.clearRect(0, 0, hero.width, hero.height);
     if (b.width === w && b.height === h) hctx.drawImage(b, x, y);
     else hctx.drawImage(b, x, y, w, h);
@@ -363,14 +422,27 @@ export function createScene2D(root) {
     // Все 58 кадров держим раскодированными: 430×3 — ≈300 МБ, 393×3 — ≈255 МБ; на слабых Android (≤ 2 ГБ) — помельче.
     const weak = navigator.deviceMemory && navigator.deviceMemory <= 2;
     c = Math.min(meta.sets[set].f, k * dpr, weak ? 0.6 : 1);
-    hero.width = Math.round(meta.w * c);
-    hero.height = Math.round(meta.h * c);
+    const cw = Math.round(meta.w * c), ch = Math.round(meta.h * c);
+    const resized = hero.width !== cw || hero.height !== ch;
+    if (resized) { hero.width = cw; hero.height = ch; }
     // CSS-размер — ровно «пиксель холста = k/c CSS px»: при c = k·dpr это 1 пиксель экрана (без растяжения)
     hero.style.width = (hero.width * k / c).toFixed(3) + "px";
     hero.style.height = (hero.height * k / c).toFixed(3) + "px";
+    if (resized) {
+      // 16.12 ночь — НАСТОЯЩАЯ причина «мыла» на iPhone (исходники WebKit, iOS 18): холст рождается 300×150 и
+      // WebKit считает его «картинкой без масштаба» → слой рисуется в 1× (RenderLayerBacking::isUnscaledBitmapOnly).
+      // Когда холст потом растёт до 1312×1476, проверка в contentChanged() перевёрнута (!= вместо ==) и слой так и
+      // остаётся 1× — на экране с плотностью 3 ровно втрое мыльнее. Лечится двумя путями сразу: поле 1px у .hero
+      // (условие «картинки без масштаба» никогда не выполняется) и пересоздание слоя: спрятать и показать
+      // (WebKit bug 242847). У WebGL-холста этого нет вовсе — его буфер отдаётся экрану напрямую.
+      hero.style.display = "none";
+      void hero.offsetWidth;
+      hero.style.display = "";
+    }
     const top = meta.frames[0].top;                                  // верх купола стартового кадра — ось покачивания
     pivot = [top[0] * k, top[1] * k];
-    hero.style.transformOrigin = `${f1(pivot[0])}px ${f1(pivot[1])}px`;
+    // +1: у холста поле 1px (css .hero), ось поворота считается от края поля
+    hero.style.transformOrigin = `${f1(pivot[0] + 1)}px ${f1(pivot[1] + 1)}px`;
     drawn = -2; heroTf = "";
     // 15.12 ночь (Антон: «пиксели видно глазом»): Telegram открывает Mini App в окне поменьше и разворачивает
     // на весь экран уже после старта, а WebView может сначала сообщить плотность 1 и лишь потом 3. Кадры к этому
@@ -521,6 +593,7 @@ export function createScene2D(root) {
     const j = drawn >= 0 ? drawn : nearest(want), b = j >= 0 ? bm[j] : null;
     const r = meta && j >= 0 ? meta.frames[j][set] : null, q = meta ? c / meta.sets[set].f : 0;
     return {
+      mode: mode + (glr ? " " + JSON.stringify(glr.info()) : "") + (fellBack ? " (запасной: " + fellBack + ")" : ""),
       set, dpr: dprRaw, view: [W, H], k: +k.toFixed(4), c: +c.toFixed(3), loadedC: +loadedC.toFixed(3),
       canvas: [hero.width, hero.height], cssW: hero.style.width,
       frame: j, bitmap: b ? [b.width, b.height] : null, need: r ? [Math.round(r[2] * q), Math.round(r[3] * q)] : null,

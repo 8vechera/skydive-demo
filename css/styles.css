@@ -72,7 +72,10 @@ button { cursor: pointer; }
 .cloud-layer { position: absolute; inset: 0; pointer-events: none; }
 .cloud { position: absolute; left: 0; top: 0; width: 200px; height: 100px; transform-origin: 100px 50px; will-change: transform; overflow: visible; }
 /* герой — кадр из Blender на холсте; двигается и покачивается CSS-трансформацией */
-.hero { position: absolute; left: 0; top: 0; will-change: transform; pointer-events: none; }
+/* 16.12 ночь: поле 1px (и сдвиг на −1px, чтобы рисунок остался на месте) — WebKit тогда никогда не считает холст
+   «картинкой без масштаба» (RenderLayerBacking::isUnscaledBitmapOnly требует содержимое в углу (0,0)) и не
+   рисует его слой в 1× вместо 3× — подозреваемая причина «мыла» на iPhone */
+.hero { position: absolute; left: -1px; top: -1px; padding: 1px; box-sizing: content-box; will-change: transform; pointer-events: none; }
 
 /* ---------- Шапка ---------- */
 #brand {

@@ -3,12 +3,12 @@
    Содержимое — в data.js, строки интерфейса — в i18n.js, рисунок — в scene2d.js, карта — в map.js.
    ========================================================================= */
 
-import { SITE } from "./data.js?v=8";
-import { UI, t, detectLang, setLang, lang } from "./i18n.js?v=8";
-import { clamp, band } from "./track.js?v=8";
-import { phaseAt, T } from "./timeline.js?v=8";
-import { createScene2D } from "./scene2d.js?v=8";
-import { mountMap, warmMapLibre } from "./map.js?v=8";
+import { SITE } from "./data.js?v=9";
+import { UI, t, detectLang, setLang, lang } from "./i18n.js?v=9";
+import { clamp, band } from "./track.js?v=9";
+import { phaseAt, T } from "./timeline.js?v=9";
+import { createScene2D } from "./scene2d.js?v=9";
+import { mountMap, warmMapLibre } from "./map.js?v=9";
 
 const $ = s => document.querySelector(s);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -425,14 +425,32 @@ $("#brand .brand-logo").addEventListener("click", () => {
   if (diagTaps.length < 5) return;
   diagTaps = [];
   if (diagEl) { clearInterval(diagTimer); diagEl.remove(); diagEl = null; return; }
-  diagEl = document.createElement("pre");
-  diagEl.style.cssText = "position:fixed;z-index:60;left:8px;right:8px;bottom:calc(80px + var(--safe-bottom));margin:0;" +
-    "padding:10px 12px;border-radius:12px;background:rgba(10,37,64,.88);color:#fff;font:600 12px/1.45 ui-monospace,monospace;" +
-    "white-space:pre-wrap;pointer-events:none";
+  diagEl = document.createElement("div");
+  diagEl.style.cssText = "position:fixed;z-index:60;left:8px;right:8px;bottom:calc(80px + var(--safe-bottom));" +
+    "padding:10px 12px;border-radius:12px;background:rgba(10,37,64,.88);color:#fff;font:600 12px/1.45 ui-monospace,monospace";
+  const pre = document.createElement("pre");
+  pre.style.cssText = "margin:0;white-space:pre-wrap;font:inherit";
+  // 16.12 ночь: способ рисовать героя (WebGL / обычный холст) — переключить и сравнить на телефоне; тест чёткости
+  const row = document.createElement("div");
+  row.style.cssText = "display:flex;gap:8px;margin-top:8px;flex-wrap:wrap";
+  const cur = (() => { try { return localStorage.getItem("sd-hero") || "gl"; } catch (e) { return "gl"; } })();
+  const btn = (label, fn, on) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = label;
+    b.style.cssText = "font:700 13px system-ui,sans-serif;padding:8px 12px;border-radius:9px;border:0;" +
+      (on ? "background:#fff;color:#0A2540" : "background:rgba(255,255,255,.18);color:#fff");
+    b.addEventListener("click", fn);
+    row.append(b);
+  };
+  const setMode = m => { try { localStorage.setItem("sd-hero", m); } catch (e) { /* нет хранилища */ } location.reload(); };
+  btn("Герой: WebGL", () => setMode("gl"), cur !== "2d");
+  btn("Герой: 2D", () => setMode("2d"), cur === "2d");
+  btn("Тест чёткости", () => { location.href = "sharp.html" + location.hash; });
+  diagEl.append(pre, row);
   document.body.append(diagEl);
   const upd = () => {
     const s = scene.info ? scene.info() : {};
-    diagEl.textContent = Object.entries(s).map(([k, v]) => k + ": " + JSON.stringify(v)).join("\n") +
+    pre.textContent = Object.entries(s).map(([k, v]) => k + ": " + (typeof v === "string" ? v : JSON.stringify(v))).join("\n") +
       "\nTelegram: " + (inTG ? tg.platform + " " + tg.version + (tg.isFullscreen ? " fullscreen" : "") : "нет") +
       "\n" + navigator.userAgent.slice(0, 120);
   };

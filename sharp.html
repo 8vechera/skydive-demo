@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Тест чёткости героя</title>
+  <!--
+    16.12 ночь. Служебная страница (из диагностики: 5 нажатий на логотип → «Тест чёткости»).
+    Одно и то же лицо героя, нарисованное четырьмя способами в том же масштабе, что и в приложении
+    (1 пиксель кадра → 1 пиксель экрана, как при c = k·dpr). Скриншот этой страницы с телефона сразу показывает,
+    какой способ вывода мылит:
+      A — 2D-холст как было до 16.12: рождается 300×150, потом растёт (на iPhone ждём мыло — ошибка WebKit);
+      B — 2D-холст как теперь в запасном режиме: поле 1px + пересоздание слоя;
+      C — WebGL, как теперь по умолчанию (js/herogl.js);
+      D — обычная картинка <img>, уменьшенная браузером (для сравнения).
+  -->
+  <style>
+    html, body { margin: 0; background: #EAF4FB; color: #0A2540; font: 15px/1.4 system-ui, -apple-system, sans-serif; }
+    body { padding: calc(env(safe-area-inset-top) + 56px) 0 40px; }
+    h1 { font-size: 19px; margin: 0 12px 6px; }
+    p { margin: 0 12px 10px; }
+    #grid { position: relative; }
+    .tile { position: absolute; overflow: hidden; background: #8CC5F0; border-radius: 0; }
+    .lbl { position: absolute; font: 800 15px/1.2 system-ui, -apple-system, sans-serif; }
+    .lbl small { display: block; font-weight: 500; font-size: 12px; opacity: .75; }
+    /* как .hero в приложении (css/styles.css) */
+    .cv { position: absolute; will-change: transform; transform: translate3d(0, 0, 0); }
+    .pad { left: -1px; top: -1px; padding: 1px; box-sizing: content-box; }
+    #info { margin: 0 12px; font: 12px/1.45 ui-monospace, monospace; white-space: pre-wrap; }
+    #back { display: inline-block; margin: 0 12px 12px; padding: 10px 16px; border-radius: 10px; background: #0A2540;
+            color: #fff; font-weight: 700; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <a id="back" href="index.html">← Назад в приложение</a>
+  <h1>Тест чёткости героя</h1>
+  <p>Одно и то же лицо, четыре способа вывода. Сделайте скриншот и пришлите — по нему видно, какой способ мылит.</p>
+  <div id="grid"></div>
+  <pre id="info"></pre>
+
+  <script type="module">
+    import { createHeroGL } from "./js/herogl.js?v=9";
+
+    const back = document.getElementById("back");
+    back.href = "index.html" + location.hash;
+    const grid = document.getElementById("grid");
+    const info = document.getElementById("info");
+    const log = [];
+    const note = s => { log.push(s); render(); };
+
+    const dpr = window.devicePixelRatio || 1;
+    const q = Math.min(1, 0.2607 * Math.min(dpr, 3));            // пикселей экрана на пиксель кадра — как у Антона (k 0.2607)
+    const M = 12, G = 12, LBL = 44;                               // поля, зазор, место под подпись (CSS px)
+    const tcss = Math.floor((innerWidth - 2 * M - G) / 2);        // сторона плитки в CSS px (целая → ровно по пикселям экрана)
+    const TW = Math.round(tcss * dpr);                            // она же в пикселях экрана
+    const FACE = [712, 650];                                      // центр лица на кадре h00_float (пиксели кадра)
+    const x0 = Math.round(FACE[0] * q - TW / 2), y0 = Math.round(FACE[1] * q - TW / 2);   // угол плитки на уменьшенном кадре
+
+    const tiles = [
+      ["A", "2D, как было", "холст 300×150 → вырос"],
+      ["B", "2D, исправлено", "поле 1px + новый слой"],
+      ["C", "WebGL — новое", "так теперь в приложении"],
+      ["D", "картинка &lt;img&gt;", "для сравнения"],
+    ];
+    grid.style.height = 2 * (tcss + LBL) + "px";
+    const box = {};
+    tiles.forEach(([id, title, sub], n) => {
+      const col = n % 2, row = (n / 2) | 0;
+      const L = M + col * (tcss + G), T = row * (tcss + LBL);
+      const t = document.createElement("div");
+      t.className = "tile";
+      t.style.cssText = `left:${L}px;top:${T}px;width:${tcss}px;height:${tcss}px`;
+      const l = document.createElement("div");
+      l.className = "lbl";
+      l.style.cssText = `left:${L}px;top:${T + tcss + 4}px`;
+      l.innerHTML = `${id} · ${title}<small>${sub}</small>`;
+      grid.append(t, l);
+      box[id] = t;
+    });
+
+    function render() {
+      info.textContent = `dpr ${dpr} · плитка ${tcss} CSS px = ${TW} px экрана · масштаб кадра ${q.toFixed(3)}\n` +
+        log.join("\n") + "\n" + navigator.userAgent.slice(0, 140);
+    }
+    render();
+
+    const raf2 = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+    function loadImg(src) {
+      const img = new Image();
+      img.decoding = "async";
+      img.src = src;
+      return img.decode().then(() => img);
+    }
+
+    // кусок кадра под плитку, уменьшенный как в приложении (createImageBitmap, resizeQuality high)
+    function crop(img) {
+      const sx = x0 / q, sy = y0 / q, sw = TW / q;
+      return createImageBitmap(img, sx, sy, sw, sw, { resizeWidth: TW, resizeHeight: TW, resizeQuality: "high" });
+    }
+
+    // A и B: холст рождается без размера (300×150), попадает в документ, слой успевает настроиться — и только
+    // потом растёт. Ровно так было в приложении (scene2d ждал frames.json).
+    async function canvas2D(id, fixed, img) {
+      const cv = document.createElement("canvas");
+      cv.className = "cv" + (fixed ? " pad" : "");
+      box[id].append(cv);
+      await raf2();
+      cv.width = TW; cv.height = TW;
+      cv.style.width = tcss + "px"; cv.style.height = tcss + "px";
+      if (fixed) { cv.style.display = "none"; void cv.offsetWidth; cv.style.display = ""; }
+      const b = await crop(img);
+      const ctx = cv.getContext("2d");
+      ctx.drawImage(b, 0, 0);
+      note(`${id}: 2D ${cv.width}×${cv.height}, кусок ${b.width}×${b.height}`);
+    }
+
+    async function canvasGL(img) {
+      const cv = document.createElement("canvas");
+      cv.className = "cv pad";
+      box.C.append(cv);
+      await raf2();
+      const glr = createHeroGL(cv);
+      if (!glr) { note("C: WebGL нет"); return; }
+      cv.width = TW; cv.height = TW;
+      cv.style.width = tcss + "px"; cv.style.height = tcss + "px";
+      const f = glr.upload(img, Math.round(img.naturalWidth * q), Math.round(img.naturalHeight * q));
+      glr.draw(f, -x0, -y0);
+      note(`C: ${glr.kind} ${JSON.stringify(glr.info().buf)}, кадр ${f.width}×${f.height}`);
+    }
+
+    function asImg(img) {
+      const el = img.cloneNode();
+      const w = img.naturalWidth * q / dpr, h = img.naturalHeight * q / dpr;
+      el.style.cssText = `position:absolute;left:${(-x0 / dpr).toFixed(4)}px;top:${(-y0 / dpr).toFixed(4)}px;` +
+        `width:${w.toFixed(4)}px;height:${h.toFixed(4)}px;max-width:none`;
+      box.D.append(el);
+      note(`D: <img> ${img.naturalWidth}×${img.naturalHeight} → ${w.toFixed(1)}×${h.toFixed(1)} CSS px`);
+    }
+
+    (async () => {
+      let img, set = "hi";
+      try { img = await loadImg("assets/hero/hi/h00_float.avif?v=9"); }
+      catch (e) { set = "lo"; img = await loadImg("assets/hero/lo/h00_float.webp?v=9"); }
+      note(`кадр: ${set} ${img.naturalWidth}×${img.naturalHeight}`);
+      for (const [name, fn] of [["A", () => canvas2D("A", false, img)], ["B", () => canvas2D("B", true, img)],
+                                ["C", () => canvasGL(img)], ["D", () => asImg(img)]]) {
+        try { await fn(); } catch (e) { note(`${name}: ошибка ${e && e.message || e}`); }
+      }
+    })().catch(e => note("ошибка: " + (e && e.message || e)));
+  </script>
+</body>
+</html>
