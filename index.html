@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;800&family=Noto+Sans+Armenian:wght@400;600;800&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="css/styles.css?v=9" />
+  <link rel="stylesheet" href="css/styles.css?v=10" />
 
   <!-- Карта «Где мы» грузится лениво (js/map.js); тут — только заранее узнать адреса серверов, без загрузки -->
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
@@ -63,9 +63,8 @@
   </header>
   <div id="safe-strip" aria-hidden="true"></div>
 
-  <!-- ===== HUD: подпись фазы + подсказка (альтиметр убран 12.12) ===== -->
+  <!-- ===== HUD: подсказка (альтиметр убран 12.12; подписи фаз «Полёт под куполом / Приземление» убраны 16.12 — Антон) ===== -->
   <div id="hud" aria-hidden="true">
-    <div class="caption" id="caption"><b id="cap-title"></b><span id="cap-sub"></span></div>
     <div class="hint" id="hint"><span data-i18n="hint"></span><i>↓</i></div>
   </div>
   <button id="skip" class="chip" type="button"><span data-i18n="skip"></span> ↓</button>
@@ -151,6 +150,6 @@
     </div>
   </main>
 
-  <script type="module" src="js/app.js?v=9"></script>
+  <script type="module" src="js/app.js?v=10"></script>
 </body>
 </html>

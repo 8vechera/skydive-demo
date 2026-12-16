@@ -3,12 +3,11 @@
    Содержимое — в data.js, строки интерфейса — в i18n.js, рисунок — в scene2d.js, карта — в map.js.
    ========================================================================= */
 
-import { SITE } from "./data.js?v=9";
-import { UI, t, detectLang, setLang, lang } from "./i18n.js?v=9";
-import { clamp, band } from "./track.js?v=9";
-import { phaseAt, T } from "./timeline.js?v=9";
-import { createScene2D } from "./scene2d.js?v=9";
-import { mountMap, warmMapLibre } from "./map.js?v=9";
+import { SITE } from "./data.js?v=10";
+import { UI, t, detectLang, setLang, lang } from "./i18n.js?v=10";
+import { clamp, band } from "./track.js?v=10";
+import { createScene2D } from "./scene2d.js?v=10";
+import { mountMap, warmMapLibre } from "./map.js?v=10";
 
 const $ = s => document.querySelector(s);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -133,19 +132,10 @@ function hideHeader(st) {
 }
 
 /* =========================================================================
-   HUD: подпись фазы, подсказка, «Записаться ↓» → контакты (альтиметр убран 12.12 — Антон)
+   HUD: подсказка, «Записаться ↓» → контакты (альтиметр убран 12.12; подписи фаз «Полёт под куполом /
+   Приземление» слева снизу убраны 16.12 — Антон, код в git 36a689d)
    ========================================================================= */
-const cap = $("#caption"), capT = $("#cap-title"), capS = $("#cap-sub");
 const hint = $("#hint"), skip = $("#skip");
-let shownPhase = null, swapTimer = 0;
-
-function setCaption(id, instant) {
-  const ph = UI.phase[id];
-  clearTimeout(swapTimer);
-  if (instant) { capT.textContent = t(ph.t); capS.textContent = t(ph.s); cap.classList.remove("swap"); return; }
-  cap.classList.add("swap");
-  swapTimer = setTimeout(() => { capT.textContent = t(ph.t); capS.textContent = t(ph.s); cap.classList.remove("swap"); }, 220);
-}
 
 /* Стиль пишем, только если значение поменялось (иначе браузер каждый кадр пересчитывает стили впустую). */
 const last = new Map();
@@ -155,11 +145,6 @@ function css(el, prop, v) {
 }
 
 function updateHud(p, over, s) {             // p — прогресс спуска, s — он же (раньше было «время прыжка»)
-  const on = 1 - band(p, T.touch - 0.04, T.touch + 0.08, 5, 6); // подпись уходит при приземлении
-  css(cap, "opacity", cap.classList.contains("swap") ? "" : on.toFixed(2));
-  const ph = phaseAt(p).id;
-  if (ph !== shownPhase) { setCaption(ph, shownPhase === null); shownPhase = ph; }
-
   css(hint, "opacity", (1 - clamp(s / 0.03)).toFixed(2));
   skip.classList.toggle("hide", p > 0.85 || over > 0);
 
@@ -407,12 +392,11 @@ function closeFullMap() {
 $("#map-open").addEventListener("click", openFullMap);
 
 /* =========================================================================
-   ЯЗЫК: строки с data-i18n + разделы + подпись фазы + подписи на карте
+   ЯЗЫК: строки с data-i18n + разделы + подписи на карте
    ========================================================================= */
 function applyLang() {
   document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(UI[el.dataset.i18n]); });
   document.querySelectorAll("#lang button").forEach(b => b.classList.toggle("on", b.dataset.lang === lang()));
-  if (shownPhase) setCaption(shownPhase, true);
   renderSections();
   if (mini) mini.setLang(lang());
 }

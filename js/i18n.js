@@ -8,12 +8,7 @@ export const LANGS = ["ru", "en", "hy"];
 export const UI = {
   hint:        { ru: "Листайте вниз — приземляемся", en: "Scroll down to land", hy: "Թերթեք ներքև՝ իջնում ենք" },
   skip:        { ru: "Записаться", en: "Book", hy: "Գրանցվել" },
-  phase: {
-    canopy:   { t: { ru: "Полёт под куполом", en: "Under canopy", hy: "Թռիչք գմբեթի տակ" },
-                s: { ru: "5–7 минут с видом на Арарат", en: "5–7 minutes with a view of Ararat", hy: "5–7 րոպե՝ Արարատի տեսարանով" } },
-    landing:  { t: { ru: "Приземление", en: "Landing", hy: "Վայրէջք" },
-                s: { ru: "«Ноги выше!» — как на инструктаже", en: "“Legs up!” — just as in the briefing", hy: "«Ոտքերը վեր» — ինչպես ճեպազրույցին" } },
-  },
+  /* phase: подписи фаз «Полёт под куполом / Приземление» убраны 16.12 (Антон) — тексты в git 36a689d */
   heroTitle:   { ru: "Прыжок с 4000 метров", en: "Skydive from 4,000 m", hy: "Ցատկ 4000 մետրից" },
   book:        { ru: "Записаться", en: "Book a jump", hy: "Գրանցվել" },
   replay:      { ru: "Прыгнуть ещё раз", en: "Jump again", hy: "Ցատկել նորից" },

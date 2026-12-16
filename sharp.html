@@ -40,7 +40,7 @@
   <pre id="info"></pre>
 
   <script type="module">
-    import { createHeroGL } from "./js/herogl.js?v=9";
+    import { createHeroGL } from "./js/herogl.js?v=10";
 
     const back = document.getElementById("back");
     back.href = "index.html" + location.hash;
@@ -141,8 +141,8 @@
 
     (async () => {
       let img, set = "hi";
-      try { img = await loadImg("assets/hero/hi/h00_float.avif?v=9"); }
-      catch (e) { set = "lo"; img = await loadImg("assets/hero/lo/h00_float.webp?v=9"); }
+      try { img = await loadImg("assets/hero/hi/h00_float.avif?v=10"); }
+      catch (e) { set = "lo"; img = await loadImg("assets/hero/lo/h00_float.webp?v=10"); }
       note(`кадр: ${set} ${img.naturalWidth}×${img.naturalHeight}`);
       for (const [name, fn] of [["A", () => canvas2D("A", false, img)], ["B", () => canvas2D("B", true, img)],
                                 ["C", () => canvasGL(img)], ["D", () => asImg(img)]]) {

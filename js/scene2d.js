@@ -18,9 +18,9 @@
    lo (WebP, прежнее разрешение).
    ========================================================================= */
 
-import { clamp, lerp, ease } from "./track.js?v=9";
-import { T, remain } from "./timeline.js?v=9";
-import { createHeroGL } from "./herogl.js?v=9";
+import { clamp, lerp, ease } from "./track.js?v=10";
+import { T, remain } from "./timeline.js?v=10";
+import { createHeroGL } from "./herogl.js?v=10";
 
 const NS = "http://www.w3.org/2000/svg";
 function D(cls, parent, html) {
